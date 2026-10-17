@@ -149,15 +149,19 @@ activemq-data/
 # SageMath parsed files
 *.sage.py
 
-# Environments
+# Environment variables and secrets
 .env
-.envrc
-.venv
-env/
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
 venv/
-ENV/
-env.bak/
-venv.bak/
+env/
+
+# Python cache
+__pycache__/
+*.py[codz]
 
 # Spyder project settings
 .spyderproject
