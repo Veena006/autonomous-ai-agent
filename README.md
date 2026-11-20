@@ -408,14 +408,11 @@ Update this checklist as your team builds and verifies each part.
 -   [ ] Document limitations and record actual test results.
 
 ## 👥 Project Team
-
-Add the names of all project members and their contributions.
-
   Member     Name       Contribution
   ---------- ---------- ------------------
-  Member 1   `<Name>`   `<Contribution>`
-  Member 2   `<Name>`   `<Contribution>`
-  Member 3   `<Name>`   `<Contribution>`
+  Member 1   `VEENA`   `<Contribution>`
+  Member 2   `NANDITA`   `<Contribution>`
+  Member 3   `SIRI HY`   `<Contribution>`
 
 ## 🔮 Future Enhancements
 
@@ -443,8 +440,5 @@ Do not claim a license until the team has selected one.
 
 ------------------------------------------------------------------------
 
-::: {align="center"}
-**Build intelligently. Execute cautiously. Validate every result.**
-:::
 
-hii namaste
+**Build intelligently. Execute cautiously. Validate every result.**
