@@ -1,0 +1,26 @@
+# Unpinned for now. In Phase 2 we install, test, then pin exact versions.
+
+# Backend
+fastapi
+uvicorn[standard]
+httpx
+
+# Frontend
+streamlit
+
+# Agent
+langgraph
+
+# LLM (external provider: Google Gemini)
+google-genai
+
+# Sandbox
+docker
+
+# Config and validation
+pydantic
+pydantic-settings
+python-dotenv
+
+# Testing
+pytest
