@@ -289,7 +289,7 @@ file or secret manager. Provide variable names---not real secret
 values---in `.env.example`.
 
 ``` text
-LLM_API_KEY=replace_with_your_local_key
+EXTERNAL_LLM_API_KEY=your-key-here
 ```
 
 Do not commit `.env`, real API keys, passwords, tokens or credentials.
