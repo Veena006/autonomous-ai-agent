@@ -100,11 +100,12 @@ def run_repair_workflow(
 ) -> dict:
     """Execute a project and prepare a persistent repair proposal."""
 
-    # Start the total repair timer.
     workflow_started_at = datetime.now(timezone.utc).isoformat()
 
     settings = get_settings()
     max_attempts = settings.max_repair_attempts
+
+    project_key = str(Path(project_path).resolve())
 
     execution = run_project_workflow(
         project_path=project_path,
@@ -140,11 +141,10 @@ def run_repair_workflow(
             "message": "Could not identify the failed project file.",
         }
 
-    project_key = str(Path(project_path).resolve())
-
     identical_errors = count_identical_errors(
         project_key,
         error_message,
+        workflow_started_at,
     )
 
     if identical_errors >= settings.max_identical_errors:
@@ -201,6 +201,8 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "message": "This proposal has already been processed.",
         }
 
+    project_key = str(Path(saved["project_path"]).resolve())
+
     # Step 2: Check the total time budget before approval.
     if is_time_budget_exceeded(
         saved["workflow_started_at"],
@@ -235,7 +237,7 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "message": "Proposal approval was already processed.",
         }
 
-    # Step 4: Reconstruct and apply the saved proposal.
+    # Step 4: Apply the saved proposal.
     try:
         file_path = validate_file_path(
             saved["project_path"],
@@ -343,7 +345,7 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "message": "Maximum repair attempts reached.",
         }
 
-    # Step 9: Identify the new failed file.
+    # Step 9: Identify the next failed file.
     error_message = reexecution.get("stderr", "")
 
     failed_file = identify_failed_file(
@@ -360,10 +362,11 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "reexecution": reexecution,
         }
 
-    # Step 10: Check for repeated errors.
+    # Step 10: Check repeated errors within this workflow only.
     identical_errors = count_identical_errors(
-        saved["project_path"],
+        project_key,
         error_message,
+        saved["workflow_started_at"],
     )
 
     if identical_errors >= settings.max_identical_errors:
@@ -375,7 +378,7 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "reexecution": reexecution,
         }
 
-    # Step 11: Generate the next proposal.
+    # Step 11: Generate the next repair proposal.
     next_proposal = create_repair_proposal(
         project_path=saved["project_path"],
         relative_path=failed_file,

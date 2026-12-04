@@ -187,8 +187,9 @@ def update_repair_proposal_status(
 def count_identical_errors(
     project_path: str,
     error_message: str,
+    workflow_started_at: str,
 ) -> int:
-    """Count previous repair proposals with the same error."""
+    """Count identical errors only within the current repair workflow."""
 
     connection = get_database_connection()
 
@@ -199,8 +200,9 @@ def count_identical_errors(
             FROM repair_proposals
             WHERE project_path = ?
               AND error_message = ?
+              AND workflow_started_at = ?
             """,
-            (project_path, error_message),
+            (project_path, error_message, workflow_started_at),
         )
 
         return cursor.fetchone()[0]
