@@ -222,3 +222,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Autonomous Coding Agent - Database files
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+
+# Autonomous Coding Agent backups
+.agent_backups/
+**/.agent_backups/
