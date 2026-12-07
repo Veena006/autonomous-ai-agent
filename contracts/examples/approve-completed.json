@@ -1,0 +1,7 @@
+{
+  "success": true, "status": "completed", "repair_status": "completed",
+  "proposal_id": "0b0f6c5e-0000-4000-8000-000000000001",
+  "backup": "<server path: do not display>",
+  "repair_attempts": 1,
+  "reexecution": { "success": true, "status": "completed", "stdout": "None\n", "stderr": "", "exit_code": 0, "timed_out": false }
+}

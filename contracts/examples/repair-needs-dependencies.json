@@ -1,0 +1,1 @@
+{ "success": false, "status": "awaiting_approval", "missing_dependencies": ["flask"], "message": "Project dependencies are missing. Approval is required to build a project image." }

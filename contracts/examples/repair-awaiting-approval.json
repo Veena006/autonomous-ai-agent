@@ -1,0 +1,26 @@
+{
+  "success": false,
+  "status": "execution_failed",
+  "image": "agent-sandbox:latest",
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  File \"/workspace/project/app.py\", line 3, in <module>\nIndexError: list index out of range",
+  "exit_code": 1,
+  "timed_out": false,
+  "missing_dependencies": [],
+  "proposal_id": "0b0f6c5e-0000-4000-8000-000000000001",
+  "failed_file": "app.py",
+  "attempt_number": 1,
+  "workflow_started_at": "2026-01-01T10:00:00+00:00",
+  "repair_status": "awaiting_approval",
+  "repair_attempts": 0,
+  "max_repair_attempts": 3,
+  "repair_proposal": {
+    "file": "<server path: do not display>",
+    "original_code": "items = []\nprint(items[0])\n",
+    "updated_code": "items = []\nprint(items[0] if items else None)\n",
+    "diff": "--- Original\n+++ Proposed Repair\n@@ -1,2 +1,2 @@\n items = []\n-print(items[0])\n+print(items[0] if items else None)",
+    "approved": false,
+    "status": "awaiting_approval"
+  },
+  "message": "Repair proposal saved. Approval is required."
+}
