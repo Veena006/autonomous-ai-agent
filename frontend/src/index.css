@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-butter font-body text-espresso antialiased;
+    /* faint pixel "workshop floor" tiles, low contrast on purpose */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='4' height='4' fill='%23CBA484' fill-opacity='.28'/%3E%3Crect x='32' y='32' width='4' height='4' fill='%23CBA484' fill-opacity='.28'/%3E%3C/svg%3E");
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold;
+  }
+  ::selection {
+    background: #e8d8bf;
+  }
+  :focus-visible {
+    outline: 3px solid #8c6b52;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Pixel frame: a 4px stepped outline made only of box-shadows (corners stay notched). */
+  .pixel-box {
+    --frame: var(--cocoa);
+    position: relative;
+    margin: 4px;
+    border-radius: 0;
+    background: var(--cream);
+    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame);
+  }
+  .pixel-btn {
+    --frame: var(--cocoa);
+    position: relative;
+    margin: 4px;
+    border-radius: 0;
+    background: var(--bg);
+    color: var(--ink);
+    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame),
+      inset -4px -4px 0 0 var(--shade), inset 4px 4px 0 0 var(--light);
+  }
+  .pixel-btn:hover { background: var(--hover); }
+  .pixel-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame),
+      inset 4px 4px 0 0 var(--shade), inset -4px -4px 0 0 var(--light);
+  }
+  .pixel-btn-primary { --bg: var(--tan); --hover: #D3B093; --shade: var(--tanDark); --light: #E4CBB2; --ink: var(--espresso); }
+  .pixel-btn-secondary { --bg: var(--cream); --hover: var(--butter); --shade: var(--sand); --light: #FFFFF2; --ink: var(--espresso); --frame: #A8866D; }
+  .pixel-btn-ghost { --bg: transparent; --hover: var(--sand); --shade: transparent; --light: transparent; --ink: var(--espresso); --frame: transparent; }
+
+  @keyframes pixel-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .pixel-bob { animation: pixel-bob 1s steps(2, end) infinite; }
+  @keyframes pixel-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  .pixel-twinkle { animation: pixel-twinkle 1.6s steps(2, end) infinite; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,31 @@
+import { lazy } from "react";
+import { Route, Routes } from "react-router-dom";
+import { AppShell } from "@/components/layout/AppShell";
+
+const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const AgentHub = lazy(() => import("@/pages/AgentHub"));
+const ProjectUpload = lazy(() => import("@/pages/ProjectUpload"));
+const MissionControl = lazy(() => import("@/pages/MissionControl"));
+const AgentWorkspace = lazy(() => import("@/pages/AgentWorkspace"));
+const ResultsPage = lazy(() => import("@/pages/ResultsPage"));
+const HistoryPage = lazy(() => import("@/pages/HistoryPage"));
+const StyleGuide = lazy(() => import("@/pages/StyleGuide"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<LandingPage />} />
+        <Route path="hub" element={<AgentHub />} />
+        <Route path="upload" element={<ProjectUpload />} />
+        <Route path="mission" element={<MissionControl />} />
+        <Route path="workspace" element={<AgentWorkspace />} />
+        <Route path="review" element={<ResultsPage />} />
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="design" element={<StyleGuide />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}
