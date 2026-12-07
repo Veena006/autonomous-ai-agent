@@ -21,35 +21,17 @@ def get_database_connection():
 
 
 def initialize_database():
-    """Create execution history and repair proposal tables."""
+    """Create execution history and repair proposal tables.
+
+    Safe to call many times and on any database:
+    - a brand-new file gets every table;
+    - a database created by an older version is migrated in place.
+    """
 
     connection = get_database_connection()
 
     try:
         # Execution history.
-                # Add workflow start time to existing databases.
-        columns = connection.execute(
-            "PRAGMA table_info(repair_proposals)"
-        ).fetchall()
-
-        column_names = [column["name"] for column in columns]
-
-        if "workflow_started_at" not in column_names:
-            connection.execute(
-                """
-                ALTER TABLE repair_proposals
-                ADD COLUMN workflow_started_at TEXT
-                """
-            )
-
-        # Preserve a start time for older proposals.
-        connection.execute(
-            """
-            UPDATE repair_proposals
-            SET workflow_started_at = created_at
-            WHERE workflow_started_at IS NULL
-            """
-        )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS executions (
@@ -95,8 +77,34 @@ def initialize_database():
                         )
                     ),
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                workflow_started_at TEXT
             )
+            """
+        )
+
+        # Migration: databases created by older versions have no
+        # workflow_started_at column. This must run AFTER the table exists.
+        columns = connection.execute(
+            "PRAGMA table_info(repair_proposals)"
+        ).fetchall()
+
+        column_names = [column["name"] for column in columns]
+
+        if "workflow_started_at" not in column_names:
+            connection.execute(
+                """
+                ALTER TABLE repair_proposals
+                ADD COLUMN workflow_started_at TEXT
+                """
+            )
+
+        # Preserve a start time for older proposals.
+        connection.execute(
+            """
+            UPDATE repair_proposals
+            SET workflow_started_at = created_at
+            WHERE workflow_started_at IS NULL
             """
         )
 

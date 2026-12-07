@@ -1,6 +1,9 @@
 """FastAPI backend for the Autonomous AI Coding Agent."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from agent.executor import generate_and_execute
@@ -8,20 +11,38 @@ from agent.repair_workflow import (
     run_repair_workflow,
     approve_repair_proposal,
 )
+from database.db import initialize_database
 from database.history import get_execution_history
+from config.settings import get_settings
 
 import logging
 
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Make sure every database table exists before serving requests."""
+    initialize_database()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Autonomous AI Coding Agent",
     description=(
         "AI-powered code generation, project execution, "
         "and autonomous self-correction."
     ),
     version="1.1.0",
+)
+
+# Allow the web frontend (a different origin) to call this API.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origin_list,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Last-Event-ID"],
 )
 
 

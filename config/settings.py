@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # ---- Database ----
     database_path: str = "data/agent.db"
 
+    # ---- API ----
+    # Comma-separated browser origins allowed to call the API (the web frontend).
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
     @field_validator("llm_provider", mode="before")
     @classmethod
     def _normalize_provider(cls, v):
@@ -58,6 +62,10 @@ class Settings(BaseSettings):
                 raise ValueError("EXTERNAL_LLM_API_KEY is not set. Add it to your .env file.")
             if not self.external_llm_model:
                 raise ValueError("EXTERNAL_LLM_MODEL is not set. Add it to your .env file.")
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def database_file(self) -> Path:
