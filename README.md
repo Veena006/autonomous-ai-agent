@@ -1,450 +1,768 @@
-# autonomous-ai-agent
-An autonomous AI agent with a controlled sandbox environment
-::: {align="center"}
-# 🤖 Autonomous AI Coding Agent with a Secure Sandbox
+# Autonomous AI Coding Agent
 
-### From natural-language tasks to generated, tested, and safely executed code
+### An Intelligent AI Agent for Understanding, Managing, Modifying, and Improving Software Projects.
 
-![Project
-Status](https://img.shields.io/badge/status-in%20development-orange)
-![Domain](https://img.shields.io/badge/domain-AI%20%7C%20Developer%20Tools-2563eb)
-![Focus](https://img.shields.io/badge/focus-Sandbox%20Security-0f766e)
+<p align="center">
+  <b>Understand the code. Plan the changes. Execute the project. Fix the problems.</b>
+</p>
 
-**A mini-project exploring how an AI coding agent can generate code and
-run it inside an isolated execution environment.**
-:::
+---
 
-------------------------------------------------------------------------
+## 1. Introduction
 
-## 📌 Overview
+The **Autonomous AI Coding Agent** is an AI-powered software development system designed to automate and assist with the complete software development workflow.
 
-An AI coding agent can turn a user's natural-language request into
-source code. However, generated code may contain bugs, consume excessive
-resources, or attempt actions that should not be allowed on the host
-machine. Running untrusted generated code directly on a personal
-computer can therefore be risky.
+The goal is to build an intelligent agent that does more than generate code. It should be capable of understanding existing software projects, analysing their architecture, identifying dependencies, planning development tasks, managing project files, detecting errors, proposing modifications, and validating changes through isolated execution.
 
-The **Autonomous AI Coding Agent with a Secure Sandbox** project aims to
-build a workflow that accepts a coding task, uses an AI model to
-generate code, executes that code in a controlled sandbox, captures the
-result, and returns useful feedback to the user.
+A major focus of this project is **working with existing software projects rather than starting everything from scratch**.
 
-The sandbox is a core part of the design: code execution should be
-isolated and restricted rather than treated as automatically
-trustworthy.
+Users should be able to provide an existing project and describe what they want to achieve using natural language. The agent will inspect the project, understand its structure, determine the necessary changes, and carry out the development workflow while keeping the user involved in important decisions.
 
-> **Project status:** This README describes the intended architecture.
-> Replace planned features, technology choices, and example commands
-> with the details of the actual implementation. A sandbox reduces risk
-> but is not automatically a complete security boundary.
+The long-term vision is to bring these capabilities together in an interactive, game-inspired **3D AI Development Environment**, where users can interact with an AI robot, assign development missions, and observe the agent working inside a virtual development laboratory.
 
-## 🎯 Objectives
+---
 
--   Accept programming tasks written in natural language.
--   Use an AI model to generate source code for the requested task.
--   Execute generated code in an isolated environment.
--   Capture standard output, errors, exit status, and execution time
-    where supported.
--   Apply execution limits and restrict access to host resources.
--   Return execution feedback so the agent can explain failures or, if
-    implemented, revise the code.
--   Test functionality and security behavior using controlled test
-    cases.
+## 2. Problem Statement
 
-## ✨ Core Features
+Working with an existing software project involves several interconnected activities:
 
-The following are intended capabilities; mark them as implemented only
-after verification.
+- Understanding an unfamiliar codebase.
+- Identifying project architecture and file relationships.
+- Analysing source code and dependencies.
+- Determining which files need modification.
+- Planning changes without breaking existing functionality.
+- Managing project dependencies and execution environments.
+- Debugging runtime errors and failed executions.
+- Testing modifications and validating results.
+- Maintaining project stability while introducing new features.
 
--   💬 **Task input:** Receive a coding request from the user.
--   🧠 **AI code generation:** Convert the task into source code using a
-    configured model or API.
--   📦 **Sandboxed execution:** Run generated code in an isolated
-    runtime.
--   ⏱️ **Execution controls:** Apply timeouts and, where supported,
-    memory/CPU limits.
--   📤 **Result capture:** Collect output, errors and process status.
--   🔁 **Error feedback loop:** Use execution feedback for explanations
-    or code revision, if implemented.
--   🛡️ **Security controls:** Restrict permissions, filesystem access,
-    networking and host integration according to the chosen sandbox.
--   🧪 **Testing:** Validate normal behavior, invalid code, timeouts and
-    attempted restricted actions.
+Most basic AI code-generation tools focus primarily on producing code snippets.
 
-## 🏗️ System Architecture
+However, real software development requires understanding and managing the entire project.
 
-This diagram shows the intended high-level flow. Adjust it to match the
-actual components and trust boundaries in your implementation.
+This project aims to address that gap by developing an AI agent capable of assisting throughout the software development lifecycle.
 
-``` mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","lineColor":"#64748b","primaryTextColor":"#102033"}}}%%
-flowchart TD
-    A(["👤 User submits coding task"]) --> B["🧭 Agent receives and prepares task"]
-    B --> C["🧠 LLM generates source code"]
-    C --> D["🔎 Validate request and execution policy"]
-    D --> E["📦 Create isolated sandbox"]
-    E --> F["▶️ Execute code with resource limits"]
-    F --> G["📥 Capture output, errors and exit status"]
-    G --> H{"✅ Execution successful?"}
-    H -- Yes --> I["📝 Format result for user"]
-    H -- No --> J["🛠️ Explain error or request a revision"]
-    J -. "Optional bounded retry" .-> C
-    I --> K(["📤 Return response to user"])
-    classDef user fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#102033
-    classDef agent fill:#ccfbf1,stroke:#0f766e,stroke-width:2px,color:#102033
-    classDef ai fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#102033
-    classDef security fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#102033
-    classDef execution fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#102033
-    classDef result fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#102033
-    class A,K user
-    class B,I,J agent
-    class C ai
-    class D,E security
-    class F,G execution
-    class H result
+---
+
+## 3. Project Objectives
+
+The main objectives are:
+
+1. Develop an AI agent that understands existing software projects.
+2. Analyse project structure, source files, and dependencies.
+3. Build contextual understanding of an existing codebase.
+4. Convert natural-language requirements into actionable development tasks.
+5. Plan project modifications before applying them.
+6. Generate and modify code while preserving existing functionality.
+7. Manage project dependencies and execution requirements.
+8. Execute projects in isolated Docker environments.
+9. Identify errors and generate intelligent repair proposals.
+10. Require human approval before applying modifications.
+11. Validate changes through re-execution.
+12. Maintain execution and repair history.
+13. Develop an interactive 3D environment for managing AI-assisted development tasks.
+
+---
+
+# 4. Core Capabilities
+
+## 4.1 AI-Powered Project Understanding
+
+One of the primary capabilities is understanding an existing software project before attempting to modify it.
+
+The agent is designed to inspect a project's structure and source files to build contextual knowledge about the codebase.
+
+### Project Scanning
+
+- Inspect project directories and subdirectories.
+- Identify relevant source files.
+- Read project configuration files.
+- Detect supported file types.
+- Identify project requirements and dependencies.
+- Exclude unnecessary files and directories during project processing.
+
+### Codebase Understanding
+
+- Read and analyse source code.
+- Prepare relevant codebase context for the AI model.
+- Understand existing implementation before generating modifications.
+- Identify files relevant to a requested task.
+- Preserve existing project structure wherever possible.
+
+### Project Analysis
+
+The project analysis layer combines information from scanning, code reading, dependency detection, and AI-assisted understanding.
+
+Its purpose is to help the agent determine:
+
+- What the project contains.
+- How the project is organised.
+- Which files are relevant to a task.
+- What dependencies are required.
+- What changes may be necessary.
+- How the project should be executed and tested.
+
+**Relevant modules:**
+`project_scanner.py`, `project_reader.py`, `project_analyzer.py`, `codebase_understanding.py`
+
+---
+
+## 4.2 Intelligent Task Planning
+
+Before modifying an existing project, the agent needs to understand what the user is requesting.
+
+The task-planning component helps translate natural-language instructions into a structured development approach.
+
+For example:
+
+**User instruction:**
+
+"Add user authentication to my existing project without changing the current database structure."
+
+The intended planning process includes:
+
+1. Understand the requested functionality.
+2. Inspect relevant project files.
+3. Identify the existing authentication and database implementation.
+4. Determine which files may require changes.
+5. Identify dependencies and implementation requirements.
+6. Prepare a modification plan.
+7. Generate proposed code changes.
+
+The purpose is to avoid unnecessary modifications and preserve existing project functionality.
+
+**Relevant module:** `task_planner.py`
+
+---
+
+## 4.3 Project Management and Modification
+
+Project management is a major part of this system.
+
+The agent is designed to work with existing project directories and manage the process of modifying and executing them.
+
+### Project File Management
+
+- Read existing project files.
+- Identify files relevant to requested changes.
+- Validate file paths.
+- Restrict modifications to the intended project directory.
+- Create backups before applying changes.
+- Verify modified file contents.
+- Detect unexpected changes.
+- Reject symbolic-link paths.
+
+### Code Modification
+
+The code modification layer generates proposed updates based on the existing file contents and user requirements.
+
+The intended process is:
+
+1. Read the original file.
+2. Understand its existing implementation.
+3. Send relevant context and requirements to the LLM.
+4. Generate updated code.
+5. Prepare a modification proposal.
+6. Wait for approval.
+7. Apply the approved modification.
+8. Verify the updated file.
+
+### Safe File Editing
+
+The file-editing component includes safeguards such as:
+
+- Project-path validation.
+- Prevention of writes outside the project.
+- Automatic backups in `.agent_backups`.
+- Expected-content comparison.
+- Updated-content verification.
+- Symbolic-link rejection.
+
+The objective is to ensure that the agent does not make uncontrolled changes to an existing codebase.
+
+**Relevant modules:**
+
+- `file_editor.py`
+- `code_modifier.py`
+- `project_modifier.py`
+
+---
+
+## 4.4 Dependency Detection and Management
+
+Software projects depend on external packages and libraries.
+
+The agent includes dependency-related components to identify project requirements and support dependency-aware execution.
+
+Capabilities include:
+
+- Inspecting dependency configuration.
+- Detecting required packages.
+- Building dependency information.
+- Identifying missing dependencies.
+- Preparing execution environments with the required packages.
+- Requiring approval where dependency installation is necessary.
+
+The project execution workflow also supports building project-specific Docker images.
+
+**Relevant module:** `dependency_detector.py`
+
+---
+
+## 4.5 AI Code Generation
+
+The agent accepts natural-language programming requirements and generates code through an integrated LLM provider.
+
+The LLM architecture is modular, allowing the application to work with different model providers.
+
+Current integration:
+
+- Google Gemini API.
+- Provider abstraction.
+- LLM factory for provider selection.
+
+Future direction:
+
+- Integration of a custom VEENA LLM.
+
+**Relevant modules:**
+
+- `code_generator.py`
+- `llm/base.py`
+- `llm/gemini_provider.py`
+- `llm/factory.py`
+
+---
+
+## 4.6 Secure Project Execution
+
+Generated code and existing projects need to be executed and tested.
+
+The agent uses Docker-based execution to isolate workloads and apply runtime restrictions.
+
+Execution information includes:
+
+- Standard output.
+- Standard error.
+- Exit code.
+- Execution success or failure.
+- Timeout status.
+- Execution result.
+
+The project also supports project-specific execution environments through Docker image building.
+
+**Relevant modules:**
+
+- `executor.py`
+- `project_execution_workflow.py`
+- `sandbox/runner.py`
+- `sandbox/project_runner.py`
+
+---
+
+## 4.7 Intelligent Error Analysis
+
+When execution fails, the agent analyses the available error information.
+
+The error-analysis workflow helps identify:
+
+- Runtime errors.
+- Failed execution.
+- Error messages.
+- Relevant project files.
+- Potential causes of failure.
+
+This information can be used to prepare a repair proposal.
+
+**Relevant module:** `error_analyzer.py`
+
+---
+
+## 4.8 Autonomous Repair with Human Approval
+
+Self-correction is another important capability.
+
+Instead of immediately modifying an existing project, the agent prepares a repair proposal for review.
+
+### Repair Workflow
+
+1. Execute the existing project.
+2. Capture execution errors.
+3. Analyse the failure.
+4. Identify the relevant file.
+5. Generate a possible correction.
+6. Prepare the original and updated code.
+7. Generate a modification diff.
+8. Wait for human approval.
+9. Apply the approved change.
+10. Execute the project again.
+11. Record the result.
+
+The repair workflow includes safeguards such as:
+
+- Maximum repair attempts.
+- Repeated-error detection.
+- Workflow time budgets.
+- Approval-state validation.
+- Backup creation.
+- Persistent repair records.
+
+The user remains in control of modifications to existing project files.
+
+**Relevant modules:**
+
+- `repair.py`
+- `repair_workflow.py`
+- `repair_history.py`
+
+---
+
+## 4.9 Execution and Repair History
+
+The application uses SQLite for persistence.
+
+Execution records can contain:
+
+- User requirement.
+- Generated code.
+- Final code.
+- Standard output.
+- Standard error.
+- Exit code.
+- Execution success.
+- Repair attempts.
+- Creation timestamp.
+
+Repair proposals are also stored separately to support the approval-based repair workflow.
+
+---
+
+# 5. Overall System Workflow
+
+The project combines project understanding, task planning, code modification, dependency handling, execution, and self-correction.
+
+```text
+                 USER REQUEST
+                      |
+                      v
+             EXISTING PROJECT
+                      |
+                      v
+              PROJECT SCANNING
+                      |
+                      v
+              PROJECT ANALYSIS
+                      |
+                      v
+             CODEBASE UNDERSTANDING
+                      |
+                      v
+                TASK PLANNING
+                      |
+                      v
+            DEPENDENCY DETECTION
+                      |
+                      v
+             MODIFICATION PLANNING
+                      |
+                      v
+              CODE GENERATION
+                      |
+                      v
+             MODIFICATION PROPOSAL
+                      |
+                      v
+               HUMAN APPROVAL
+                      |
+                      v
+              SAFE FILE EDITING
+                      |
+                      v
+             DOCKER EXECUTION
+                      |
+                      v
+              RESULT VALIDATION
+                      |
+               +------+------+
+               |             |
+               v             v
+             SUCCESS       FAILURE
+               |             |
+               v             v
+          SAVE RESULT    ERROR ANALYSIS
+                             |
+                             v
+                       REPAIR PROPOSAL
+                             |
+                             v
+                       HUMAN APPROVAL
+                             |
+                             v
+                       APPLY REPAIR
+                             |
+                             v
+                        RE-EXECUTE
+                             |
+                             v
+                       SAVE HISTORY
 ```
 
-## 🔐 Secure Execution Workflow
+The exact workflow depends on the selected operation. Code generation and existing-project repair use different execution paths.
 
-The sandbox should be treated as a security boundary with an explicit
-policy---not just a folder where code is stored.
+---
 
-``` mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","lineColor":"#64748b","primaryTextColor":"#102033"}}}%%
-flowchart TD
-    A(["Generated code"]) --> B["Apply execution policy"]
-    B --> C{"Request allowed?"}
-    C -- No --> D["⛔ Reject execution"]
-    C -- Yes --> E["Create isolated, disposable environment"]
-    E --> F["Apply timeout and resource limits"]
-    F --> G["Run with least privilege"]
-    G --> H["Capture output and process status"]
-    H --> I{"Timed out or exceeded limits?"}
-    I -- Yes --> J["🛑 Stop process and clean up"]
-    I -- No --> K["📋 Return bounded results"]
-    J --> L["🧹 Remove temporary resources"]
-    K --> L
-    L --> M(["Environment closed"])
-    classDef input fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#102033
-    classDef policy fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#102033
-    classDef deny fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#102033
-    classDef isolate fill:#ccfbf1,stroke:#0f766e,stroke-width:2px,color:#102033
-    classDef monitor fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#102033
-    classDef clean fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#102033
-    class A input
-    class B,C policy
-    class D deny
-    class E,F,G isolate
-    class H,I,J,K monitor
-    class L,M clean
+# 6. System Architecture
+
+The application follows a modular architecture.
+
+```text
++-----------------------------------------------------------+
+|                    FRONTEND LAYER                         |
+|                  React + TypeScript                       |
+|                                                           |
+|  3D Environment | AI Robot | Mission Control               |
+|  Project Management | Code Review | Execution Results     |
++----------------------------+------------------------------+
+                             |
+                             v
++-----------------------------------------------------------+
+|                    API LAYER                              |
+|                       FastAPI                             |
+|                                                           |
+|  Request Validation | API Routes | Workflow Coordination  |
++----------------------------+------------------------------+
+                             |
+                             v
++-----------------------------------------------------------+
+|                    AGENT LAYER                            |
+|                                                           |
+|  Project Scanner       Project Reader                     |
+|  Project Analyzer      Codebase Understanding             |
+|  Task Planner          Dependency Detector                |
+|  Code Generator        Code Modifier                      |
+|  File Editor           Error Analyzer                     |
+|  Repair Workflow       Project Execution Workflow         |
++----------------------+----------------------+-------------+
+                       |                      |
+                       v                      v
++----------------------------+  +---------------------------+
+|       LLM LAYER            |  |      SANDBOX LAYER        |
+|                            |  |                           |
+|  Provider Interface        |  |  Docker Execution         |
+|  Gemini Provider           |  |  Project Execution        |
+|  Future VEENA LLM          |  |  Resource Restrictions    |
++----------------------------+  +---------------------------+
+                       |                      |
+                       +----------+-----------+
+                                  |
+                                  v
++-----------------------------------------------------------+
+|                   DATABASE LAYER                          |
+|                                                           |
+|                       SQLite                              |
+|                                                           |
+|             Execution History                             |
+|             Repair Proposals                               |
++-----------------------------------------------------------+
 ```
 
-### Security principles to consider
+### Architecture Responsibilities
 
--   **Isolation:** Use an appropriate isolation technology, such as a
-    correctly configured container or another sandbox mechanism.
--   **Least privilege:** Avoid privileged execution; use a non-root
-    identity where applicable.
--   **Filesystem restrictions:** Give the execution process access only
-    to required temporary files.
--   **Network policy:** Disable network access by default unless the
-    project explicitly requires it.
--   **Resource limits:** Set timeouts and suitable CPU, memory, process
-    and output limits where supported.
--   **Cleanup:** Terminate child processes and remove temporary
-    execution resources after each task.
--   **Secret protection:** Never pass API keys or host credentials into
-    generated-code execution.
--   **Bounded retries:** If automatic repair is supported, limit retry
-    count and reapply the same security controls on every attempt.
--   **Logging:** Record useful status and errors without exposing
-    secrets or unnecessarily retaining user code.
+| Layer | Responsibility |
+|---|---|
+| Frontend | User interaction and project workspace |
+| Backend | API requests and workflow coordination |
+| Project Analysis | Scanning, reading, and understanding codebases |
+| Task Planning | Converting requirements into development tasks |
+| Project Management | Managing files, modifications, and dependencies |
+| LLM Integration | AI reasoning and code generation |
+| Sandbox | Isolated code and project execution |
+| Database | Execution and repair persistence |
 
-These are design recommendations, not claims that all controls are
-already implemented. Containers alone do not guarantee complete
-isolation; configuration and the host threat model matter.
+---
 
-## 🔄 Agent Execution Lifecycle
+# 7. Technology Stack
 
-``` mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","lineColor":"#64748b","primaryTextColor":"#102033"}}}%%
-flowchart LR
-    A["1. Task"] --> B["2. Generate"]
-    B --> C["3. Check policy"]
-    C --> D["4. Execute safely"]
-    D --> E["5. Inspect result"]
-    E --> F["6. Respond"]
-    E -. "If enabled and retry budget remains" .-> B
-    classDef one fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#102033
-    classDef two fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#102033
-    classDef three fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#102033
-    classDef four fill:#ccfbf1,stroke:#0f766e,stroke-width:2px,color:#102033
-    classDef five fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#102033
-    classDef six fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#102033
-    class A one
-    class B two
-    class C three
-    class D four
-    class E five
-    class F six
+## Backend
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application development |
+| FastAPI | Backend API framework |
+| Pydantic | Request validation |
+| Google Gemini API | AI language model integration |
+| SQLite | Persistent storage |
+| Pytest | Automated testing |
+
+## AI and Code Understanding
+
+| Technology | Purpose |
+|---|---|
+| Gemini | Code generation and AI-assisted analysis |
+| Modular LLM Interface | Provider abstraction |
+| Python | Project scanning and analysis |
+| Dependency Analysis | Project dependency detection |
+
+## Execution and Security
+
+| Technology | Purpose |
+|---|---|
+| Docker | Isolated execution |
+| Docker Engine | Container management |
+| Linux Container Security | Runtime restrictions |
+
+## Frontend — In Development
+
+| Technology | Purpose |
+|---|---|
+| React | User interface |
+| TypeScript | Type-safe frontend development |
+| Vite | Build tooling |
+| Tailwind CSS | Styling |
+| Three.js | 3D environment |
+| React Three Fiber | Three.js integration with React |
+| Drei | 3D helpers |
+| Framer Motion | Animations |
+| Axios | API communication |
+| Zustand | State management |
+| React Router | Navigation |
+| Lucide React | Icons |
+| Monaco Editor | Code review and diff display |
+
+---
+
+# 8. Interactive 3D AI Development Environment
+
+A major part of the project vision is to create an interactive virtual development laboratory.
+
+Instead of presenting the agent through a conventional dashboard, the frontend will provide a 3D environment where users can interact with different development stations.
+
+### Virtual Development Stations
+
+| Station | Responsibility |
+|---|---|
+| Project Upload | Bring an existing project into the workspace |
+| Project Analysis | Understand project structure and codebase |
+| Bug Scanner | Identify potential project errors |
+| Task Planner | Organise development tasks |
+| Code Modification | Prepare requested changes |
+| Repair Station | Review and approve repair proposals |
+| Dependency Station | Manage project dependencies |
+| Execution Station | Execute and test projects |
+| Results Centre | View outputs and history |
+
+### Development Missions
+
+Users will be able to assign missions using natural-language instructions.
+
+1. Analyse Project
+2. Find Bugs
+3. Repair Project
+4. Add Feature
+5. Generate Code
+6. Execute Project
+
+### Example User Instruction
+
+```text
+Analyse my existing project.
+
+Understand the current folder structure,
+identify the important files and dependencies,
+and explain how the application works.
+
+Then add a login and registration system
+without changing the existing database structure.
 ```
 
-## 🧰 Technology Stack
+The agent will process the request using the relevant project-analysis and modification workflows.
 
-Fill in the selected technologies after confirming the implementation.
+The planned environment will include a friendly procedural 3D robot that visually interacts with the laboratory stations.
 
-  -----------------------------------------------------------------------
-  Component               Possible choice         Role
-  ----------------------- ----------------------- -----------------------
-  Main language           Python or another       Agent orchestration and
-                          chosen language         application logic
+The design direction is warm, soft, and muted, avoiding harsh, bright, or neon colours.
 
-  AI model                Configured LLM/API or   Code generation and
-                          local model             optional repair
+---
 
-  Sandbox                 Docker or another       Restricts code
-                          isolation runtime       execution
+# 9. Backend API
 
-  API/backend             FastAPI, Flask, CLI, or Accepts tasks and
-                          chosen interface        returns results
+The current FastAPI backend exposes the following endpoints.
 
-  Testing                 pytest or chosen test   Functional and security
-                          framework               tests
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | API status |
+| GET | `/health` | Health check |
+| POST | `/generate` | Generate and execute code |
+| POST | `/project/repair` | Execute and analyse an existing project |
+| POST | `/project/repair/{proposal_id}/approve` | Approve a repair proposal |
+| GET | `/history` | Retrieve execution history |
 
-  Version control         Git and GitHub          Collaboration and
-                                                  source history
-  -----------------------------------------------------------------------
+API documentation:
 
-These are options, not assertions about the current codebase. List only
-tools your team actually uses, including versions when useful.
+```text
+http://127.0.0.1:8000/docs
+```
 
-## 🗂️ Suggested Repository Structure
+### Current Backend Limitations
 
-Adapt this example to the actual files in your repository.
+The following capabilities require additional API development:
 
-``` text
-autonomous-coding-agent/
-├── README.md
-├── .env.example
-├── .gitignore
-├── requirements.txt
-├── app/
-│   ├── main.py
-│   ├── agent.py
+- Browser-based ZIP project upload.
+- Dedicated project-analysis endpoint.
+- Dedicated bug-detection endpoint.
+- Repair rejection endpoint.
+- Repair proposal retrieval endpoint.
+- Real-time workflow progress using SSE or WebSockets.
+
+---
+
+# 10. Project Structure
+
+```text
+autonomous-ai-agent/
+│
+├── agent/
+│   ├── quickstart.py
 │   ├── code_generator.py
-│   ├── sandbox.py
-│   └── result_handler.py
-├── tests/
-│   ├── test_agent.py
-│   ├── test_execution.py
-│   └── test_sandbox_security.py
-├── docs/
-│   ├── architecture.md
-│   └── security-model.md
-└── examples/
-    └── sample_task.md
+│   ├── executor.py
+│   ├── repair.py
+│   ├── validator.py
+│   ├── project_scanner.py
+│   ├── project_reader.py
+│   ├── project_analyzer.py
+│   ├── codebase_understanding.py
+│   ├── task_planner.py
+│   ├── file_editor.py
+│   ├── code_modifier.py
+│   ├── project_modifier.py
+│   ├── dependency_detector.py
+│   ├── project_execution_workflow.py
+│   ├── error_analyzer.py
+│   └── repair_workflow.py
+│
+├── backend/
+│   └── main.py
+│
+├── config/
+│   └── settings.py
+│
+├── database/
+│   ├── db.py
+│   ├── history.py
+│   └── repair_history.py
+│
+├── llm/
+│   ├── base.py
+│   ├── gemini_provider.py
+│   └── factory.py
+│
+├── sandbox/
+│   ├── Dockerfile
+│   ├── project.Dockerfile
+│   ├── runner.py
+│   └── project_runner.py
+│
+├── testing/
+│   └── ...
+│
+├── frontend/
+│   └── React application in development
+│
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
-File names are illustrative. Keep the README structure section aligned
-with the repository as it evolves.
+---
 
-## ⚙️ Setup and Configuration
+# 11. Security Architecture
 
-The exact installation commands depend on your selected language, model
-provider, backend and sandbox runtime. Replace the placeholders below
-with commands verified by your team.
+Security is an important part of the agent because it executes generated code and works with existing software projects.
 
-### Prerequisites
+The Docker execution environment has included:
 
--   The language runtime and package manager used by the project.
--   Access to the selected AI model, if an external model is used.
--   The selected sandbox runtime installed and configured.
--   Git, plus any additional dependencies required by the
-    implementation.
+- Network isolation.
+- Read-only container filesystem.
+- Non-root execution.
+- Memory and CPU limits.
+- Process-count restrictions.
+- Execution timeouts.
+- Dropped Linux capabilities.
+- No-new-privileges configuration.
+- Container cleanup.
 
-### Installation
+Project file modifications also include path validation, backup creation, expected-content checks, and symbolic-link protection.
 
-``` bash
-# 1. Clone the repository
-git clone <YOUR_REPOSITORY_URL>
-cd <YOUR_REPOSITORY_DIRECTORY>
+These safeguards reduce risk but do not guarantee complete security. Additional protections are necessary before public deployment.
 
-# 2. Create and activate a virtual environment (Python example)
-python -m venv .venv
+---
 
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
+# 12. Development Status
 
-# macOS/Linux:
-source .venv/bin/activate
+| Component | Status |
+|---|---|
+| AI Code Generation | Implemented |
+| Gemini Integration | Implemented |
+| Project Scanning | Implemented |
+| Project Reading | Implemented |
+| Project Analysis | Implemented |
+| Codebase Understanding | Implemented |
+| Task Planning | Implemented |
+| Dependency Detection | Implemented |
+| Project Execution | Implemented |
+| Docker Sandbox | Implemented |
+| Code Modification | Implemented |
+| Safe File Editing | Implemented |
+| Error Analysis | Implemented |
+| Repair Proposal Generation | Implemented |
+| Human Approval Workflow | Implemented |
+| Repair History | Implemented |
+| React Frontend | In Development |
+| Interactive 3D Environment | In Development |
+| Procedural AI Robot | Planned |
+| Browser Project Upload | Planned |
+| Live Workflow Progress | Planned |
+| Complete Frontend Integration | Planned |
 
-# 3. Install dependencies, if this file exists
-pip install -r requirements.txt
-```
+---
 
-### Environment variables
+# 13. Future Roadmap
 
-If your implementation uses an API key, keep it in a local environment
-file or secret manager. Provide variable names---not real secret
-values---in `.env.example`.
+- [ ] Complete the React and TypeScript frontend.
+- [ ] Develop the interactive 3D AI laboratory.
+- [ ] Build the procedural robot assistant.
+- [ ] Implement secure browser-based project uploads.
+- [ ] Improve project-wide codebase understanding.
+- [ ] Expand intelligent project analysis.
+- [ ] Improve task planning and multi-step execution.
+- [ ] Add complete project management capabilities.
+- [ ] Expand dependency management.
+- [ ] Add dedicated project-analysis and bug-detection APIs.
+- [ ] Add repair rejection and proposal retrieval APIs.
+- [ ] Implement real-time workflow progress.
+- [ ] Integrate frontend missions with backend workflows.
+- [ ] Introduce more advanced testing and validation.
+- [ ] Explore integration of a custom VEENA LLM.
 
-``` text
-EXTERNAL_LLM_API_KEY=your-key-here
-```
+---
 
-Do not commit `.env`, real API keys, passwords, tokens or credentials.
-Do not expose model-provider credentials to code running inside the
-sandbox.
+# 14. Project Vision
 
-### Run the application
+The objective is to move beyond traditional AI code generation and build an intelligent system capable of understanding and working with complete software projects.
 
-Replace this example with the real entry point and required arguments:
+The agent should be able to analyse a codebase, understand its architecture, plan tasks, manage files and dependencies, generate modifications, execute applications, identify failures, and improve projects through controlled self-correction.
 
-``` bash
-python -m app.main
-```
+The interactive 3D environment will make these capabilities accessible through a visual and mission-based development experience.
 
-If the project uses a CLI, web server, notebook or another entry point,
-document the exact tested command instead.
+**We are building an AI development agent that doesn't just write code — it understands, manages, modifies, executes, and helps improve entire software projects.**
 
-## 💡 Example Usage
+---
 
-**Example task**
+## Author
 
-> Write a Python function that adds two numbers and print the result for
-> 7 and 5.
+**Veena Aili**
 
-**Expected workflow**
+GitHub: [@Veena006](https://github.com/Veena006)
 
-1.  The agent receives the task.
-2.  The configured model generates source code.
-3.  The application applies its execution policy.
-4.  The sandbox runs the code under configured restrictions.
-5.  The application captures the output and exit status.
-6.  The agent returns the result to the user.
+Repository: [Autonomous AI Coding Agent](https://github.com/Veena006/autonomous-ai-agent)
 
-Illustrative output, if the generated program prints the sum:
-
-``` text
-12
-```
-
-This is an example of intended behavior, not a measured result from the
-current implementation.
-
-## 🧪 Testing Strategy
-
-Test the application and its security controls separately.
-
-  -----------------------------------------------------------------------
-  Test case                           Expected behavior
-  ----------------------------------- -----------------------------------
-  Valid, simple code                  Executes within the allowed limits
-                                      and returns output
-
-  Syntax error                        Captures and reports the error
-                                      without crashing the agent
-
-  Infinite loop                       Execution is stopped by the
-                                      configured timeout
-
-  Excessive output                    Output is capped or execution is
-                                      stopped according to policy
-
-  Restricted filesystem access        Access is denied by the sandbox
-                                      configuration
-
-  Network access attempt              Blocked when network access is
-                                      disabled
-
-  Repeated execution                  Temporary processes and resources
-                                      are cleaned up
-
-  Model/API failure                   Error is handled without exposing
-                                      credentials
-
-  Retry loop                          Stops when the configured retry
-                                      budget is exhausted
-  -----------------------------------------------------------------------
-
-Run security tests only in an environment you are authorised to test.
-Document actual outcomes, including failures and limitations, instead of
-marking all tests as passed in advance.
-
-## ⚠️ Security Model and Limitations
-
-The project is intended to reduce the risk of executing AI-generated
-code by placing execution inside a controlled environment. Its real
-security depends on the selected isolation mechanism, host
-configuration, permissions and enabled capabilities.
-
-Document the following for your implementation:
-
--   What the sandbox isolates and what remains accessible.
--   Whether network access is enabled.
--   Filesystem mounts and permissions.
--   CPU, memory, process, time and output limits.
--   How processes are terminated and environments cleaned up.
--   Whether execution is local or remote.
--   Known risks, unsupported languages and remaining limitations.
-
-**Never describe the sandbox as perfectly secure.** Do not execute
-untrusted code directly on a personal or shared host without appropriate
-isolation and safeguards.
-
-## 🚧 Development Checklist
-
-Update this checklist as your team builds and verifies each part.
-
--   [ ] Define the project requirements and threat model.
--   [ ] Select the LLM/model integration.
--   [ ] Implement task input and code generation.
--   [ ] Create the sandbox execution layer.
--   [ ] Add timeout and resource controls.
--   [ ] Capture standard output, errors and exit status.
--   [ ] Add cleanup and error handling.
--   [ ] Implement bounded code-repair retries, if required.
--   [ ] Test normal execution and security edge cases.
--   [ ] Document limitations and record actual test results.
-
-## 👥 Project Team
-
-Add the names of all project members and their contributions.
-
-  Member     Name       Contribution
-  ---------- ---------- ------------------
-  Member 1   `<Name>`   `<Contribution>`
-  Member 2   `<Name>`   `<Contribution>`
-  Member 3   `<Name>`   `<Contribution>`
-
-## 🔮 Future Enhancements
-
--   Support multiple programming languages.
--   Add automated test generation and validation.
--   Improve error diagnosis and bounded code repair.
--   Add a task history and clearer execution logs.
--   Strengthen isolation and resource governance.
--   Add a user interface and structured execution reports.
--   Benchmark reliability, execution time and security behavior.
-
-## 📚 References
-
-Add links to the documentation actually used in the project, such as:
-
--   The selected LLM provider's official API documentation.
--   Docker or the chosen sandbox runtime's security documentation.
--   Python or the selected language's official documentation.
--   The chosen testing framework's documentation.
-
-## 📄 License
-
-Choose and document a license if you intend to distribute the project.
-Do not claim a license until the team has selected one.
-
-------------------------------------------------------------------------
-
-::: {align="center"}
-**Build intelligently. Execute cautiously. Validate every result.**
-:::
-
-hii namaste
+---
