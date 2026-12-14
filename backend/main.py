@@ -14,6 +14,7 @@ from agent.repair_workflow import (
 from database.db import initialize_database
 from database.history import get_execution_history
 from config.settings import get_settings
+from backend.routers.projects import router as projects_router
 
 import logging
 
@@ -36,6 +37,8 @@ app = FastAPI(
     ),
     version="1.1.0",
 )
+
+app.include_router(projects_router)
 
 # Allow the web frontend (a different origin) to call this API.
 app.add_middleware(

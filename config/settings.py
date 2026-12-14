@@ -46,6 +46,15 @@ class Settings(BaseSettings):
     # ---- Database ----
     database_path: str = "data/agent.db"
 
+    # ---- Uploaded projects ----
+    workspace_dir: str = "data/projects"
+    upload_max_archive_mb: int = Field(default=50, ge=1, le=500)
+    upload_max_extracted_mb: int = Field(default=200, ge=1, le=2000)
+    upload_max_file_mb: int = Field(default=5, ge=1, le=200)
+    upload_max_entries: int = Field(default=5000, ge=1, le=50_000)
+    upload_max_depth: int = Field(default=20, ge=1, le=64)
+    upload_max_ratio: int = Field(default=100, ge=2, le=1000)
+
     # ---- API ----
     # Comma-separated browser origins allowed to call the API (the web frontend).
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -62,6 +71,10 @@ class Settings(BaseSettings):
                 raise ValueError("EXTERNAL_LLM_API_KEY is not set. Add it to your .env file.")
             if not self.external_llm_model:
                 raise ValueError("EXTERNAL_LLM_MODEL is not set. Add it to your .env file.")
+
+    @property
+    def workspace_path(self) -> Path:
+        return Path(self.workspace_dir)
 
     @property
     def cors_origin_list(self) -> list[str]:
