@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     upload_max_depth: int = Field(default=20, ge=1, le=64)
     upload_max_ratio: int = Field(default=100, ge=2, le=1000)
 
+    # ---- Accounts ----
+    session_days: int = Field(default=7, ge=1, le=90)
+
     # ---- API ----
     # Comma-separated browser origins allowed to call the API (the web frontend).
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

@@ -14,7 +14,9 @@ from agent.repair_workflow import (
 from database.db import initialize_database
 from database.history import get_execution_history
 from config.settings import get_settings
+from backend.routers.auth import router as auth_router
 from backend.routers.projects import router as projects_router
+from database.users import ensure_auth_tables
 
 import logging
 
@@ -25,6 +27,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(_: FastAPI):
     """Make sure every database table exists before serving requests."""
     initialize_database()
+    ensure_auth_tables()
     yield
 
 
@@ -38,6 +41,7 @@ app = FastAPI(
     version="1.1.0",
 )
 
+app.include_router(auth_router)
 app.include_router(projects_router)
 
 # Allow the web frontend (a different origin) to call this API.

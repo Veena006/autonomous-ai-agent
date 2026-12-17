@@ -25,6 +25,24 @@ Example payloads live in `contracts/examples/` and are shared by backend tests a
 
 Outcome reference: see `docs/BACKEND_CONTRACT.md`.
 
+## Auth (implemented in patch 0005)
+
+The character is chosen at sign-up and returned on every login, so the frontend never guesses it.
+Send `Authorization: Bearer <token>` on authenticated calls. Tokens last `SESSION_DAYS` (default 7) and only their SHA-256 hash is stored.
+
+| Endpoint | Body | Result |
+|---|---|---|
+| `POST /auth/signup` | `{email, password (8-128 chars), display_name (1-40), character: "girl" \| "boy"}` | `201 {token, user}`; `409` if the email exists; `422` if invalid |
+| `POST /auth/login` | `{email, password}` | `200 {token, user}`; `401 {"detail": "Incorrect email or password."}` for any failure; `429` after 5 failures in 15 minutes |
+| `GET /auth/me` | none | `user`, or `401` |
+| `PATCH /auth/me` | `{display_name?, character?}` | updated `user` |
+| `POST /auth/logout` | none | `204`; the token stops working |
+
+`user` is `{id, email, display_name, character, created_at}`. Passwords are hashed with scrypt and never returned.
+The character is a user choice (cap colour: `girl` = pink cap, `boy` = red cap), not something inferred about the person.
+Existing endpoints still work without logging in. Later phases attach projects and tasks to the logged-in user.
+The progress stream will be read with `fetch` (not `EventSource`) so it can send the Authorization header.
+
 ## Planned
 
 ### Projects (Phase 2)
