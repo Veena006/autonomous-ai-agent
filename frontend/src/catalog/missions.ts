@@ -1,12 +1,26 @@
-import { Bug, Code2, PackagePlus, Play, ScanSearch, Wrench, type LucideIcon } from "lucide-react";
+import {
+  Bug,
+  Code2,
+  PackagePlus,
+  Play,
+  ScanSearch,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import type { AccentName } from "@/theme/tokens";
 
-export type MissionId = "analyze" | "bugs" | "repair" | "feature" | "generate" | "execute";
+export type MissionId =
+  | "analyze"
+  | "bugs"
+  | "repair"
+  | "feature"
+  | "generate"
+  | "execute";
 
 /**
- * available   = a real backend endpoint does this today
- * partial     = an endpoint exists but covers only part of the mission
- * unavailable = no backend endpoint yet (card is shown, Start stays disabled)
+ * available   = backend supports the core mission workflow
+ * partial     = backend supports the workflow, but some steps need completion
+ * unavailable = no backend implementation yet
  */
 export type MissionSupport = "available" | "partial" | "unavailable";
 
@@ -25,61 +39,70 @@ export const missions: MissionDef[] = [
   {
     id: "analyze",
     title: "Analyze Project",
-    description: "Understand the existing project architecture and explain its structure.",
+    description:
+      "Explore the project architecture, dependencies, files, and code structure.",
     accent: "analyze",
     icon: ScanSearch,
-    support: "unavailable",
-    endpoint: null,
-    supportNote: "No backend endpoint yet.",
+    support: "available",
+    endpoint: "POST /tasks",
+    supportNote: "Analyzes the uploaded project and generates a codebase report.",
   },
   {
     id: "bugs",
     title: "Find Bugs",
-    description: "Identify errors and potential issues in the codebase.",
+    description:
+      "Scan the codebase to identify errors, potential bugs, and risky patterns.",
     accent: "bugs",
     icon: Bug,
-    support: "unavailable",
-    endpoint: null,
-    supportNote: "No backend endpoint yet.",
+    support: "available",
+    endpoint: "POST /tasks",
+    supportNote: "Runs the backend bug-detection workflow.",
   },
   {
     id: "repair",
     title: "Repair Project",
-    description: "Diagnose errors and generate safe repair proposals.",
+    description:
+      "Diagnose project errors and prepare safe repair proposals.",
     accent: "repair",
     icon: Wrench,
-    support: "available",
-    endpoint: "POST /project/repair",
-    supportNote: "Runs the project, then proposes a fix for approval.",
+    support: "partial",
+    endpoint: "POST /tasks",
+    supportNote:
+      "Repair workflow exists; task-level proposal approval needs integration.",
   },
   {
     id: "feature",
     title: "Add Feature",
-    description: "Add new functionality to an existing project.",
+    description:
+      "Plan and implement new functionality in an existing project.",
     accent: "feature",
     icon: PackagePlus,
-    support: "unavailable",
-    endpoint: null,
-    supportNote: "No backend endpoint yet.",
+    support: "partial",
+    endpoint: "POST /tasks",
+    supportNote:
+      "Generates modification proposals; approval and application need integration.",
   },
   {
     id: "generate",
     title: "Generate Code",
-    description: "Generate code based on your requirements.",
+    description:
+      "Generate new code from your natural-language requirements.",
     accent: "generate",
     icon: Code2,
     support: "available",
-    endpoint: "POST /generate",
-    supportNote: "Generates code and runs it in the sandbox.",
+    endpoint: "POST /tasks",
+    supportNote: "Generates code and executes it in the sandbox.",
   },
   {
     id: "execute",
     title: "Execute Project",
-    description: "Run the project in the secure Docker sandbox.",
+    description:
+      "Run the uploaded project inside the secure Docker sandbox.",
     accent: "execute",
     icon: Play,
     support: "partial",
-    endpoint: "POST /project/repair",
-    supportNote: "Runs the project, but a failing run also creates a repair proposal.",
+    endpoint: "POST /tasks",
+    supportNote:
+      "Execution is implemented; dependency approval needs frontend integration.",
   },
 ];

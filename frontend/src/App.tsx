@@ -1,8 +1,11 @@
 import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 
 const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const SignupPage = lazy(() => import("@/pages/SignupPage"));
 const AgentHub = lazy(() => import("@/pages/AgentHub"));
 const ProjectUpload = lazy(() => import("@/pages/ProjectUpload"));
 const MissionControl = lazy(() => import("@/pages/MissionControl"));
@@ -17,13 +20,19 @@ export default function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<LandingPage />} />
-        <Route path="hub" element={<AgentHub />} />
-        <Route path="upload" element={<ProjectUpload />} />
-        <Route path="mission" element={<MissionControl />} />
-        <Route path="workspace" element={<AgentWorkspace />} />
-        <Route path="review" element={<ResultsPage />} />
-        <Route path="history" element={<HistoryPage />} />
-        <Route path="design" element={<StyleGuide />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="hub" element={<AgentHub />} />
+          <Route path="upload" element={<ProjectUpload />} />
+          <Route path="mission" element={<MissionControl />} />
+          <Route path="workspace" element={<AgentWorkspace />} />
+          <Route path="review" element={<ResultsPage />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="design" element={<StyleGuide />} />
+        </Route>
+
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

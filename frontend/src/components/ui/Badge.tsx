@@ -1,18 +1,40 @@
 import type { ReactNode } from "react";
 import { cn } from "@/utils/cn";
-import { palette, status, statusSoft } from "@/theme/tokens";
-import { inkOn } from "@/utils/contrast";
 
 export type Tone = "neutral" | "success" | "warning" | "error";
 
-const fills: Record<Tone, string> = { neutral: palette.sand, ...statusSoft };
-const dots: Record<Tone, string> = { neutral: palette.cocoa, ...status };
+const styles: Record<Tone, string> = {
+  neutral: "border-slate-500/30 bg-slate-500/10 text-slate-300",
+  success: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
+  warning: "border-amber-400/30 bg-amber-400/10 text-amber-300",
+  error: "border-rose-400/30 bg-rose-400/10 text-rose-300",
+};
 
-export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  const bg = fills[tone];
+const dots: Record<Tone, string> = {
+  neutral: "bg-slate-400",
+  success: "bg-emerald-400",
+  warning: "bg-amber-400",
+  error: "bg-rose-400",
+};
+
+export function Badge({
+  tone = "neutral",
+  children,
+  className,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("inline-flex items-center gap-2 border-2 px-2 py-0.5 font-display text-sm font-semibold", className)} style={{ background: bg, color: inkOn(bg), borderColor: dots[tone] }}>
-      <span className="h-2 w-2" style={{ background: dots[tone] }} aria-hidden />
+    <span
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold",
+        styles[tone],
+        className,
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", dots[tone])} aria-hidden />
       {children}
     </span>
   );

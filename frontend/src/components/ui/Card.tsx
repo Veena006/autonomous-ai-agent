@@ -1,10 +1,19 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
 
-/** Cream panel with a stepped pixel outline. */
-export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+export function Card({
+  className,
+  children,
+  ...rest
+}: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("pixel-box p-5", className)} {...rest}>
+    <div
+      className={cn(
+        "glass-panel rounded-2xl border border-white/10 p-5 shadow-xl backdrop-blur-xl",
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </div>
   );

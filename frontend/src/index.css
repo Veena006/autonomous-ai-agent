@@ -2,72 +2,359 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================
+   AGENTLAB — MIDNIGHT DESIGN SYSTEM
+========================================= */
+
+:root {
+  color-scheme: dark;
+
+  --bg-primary: #080d1b;
+  --bg-secondary: #0d1428;
+  --bg-tertiary: #141e37;
+
+  --surface: rgba(19, 29, 53, 0.78);
+  --surface-light: rgba(31, 44, 73, 0.75);
+
+  --border: rgba(151, 174, 224, 0.16);
+  --border-light: rgba(177, 197, 242, 0.28);
+
+  --text-primary: #f1f4ff;
+  --text-secondary: #a8b4d1;
+  --text-muted: #71809f;
+
+  --purple: #a78bfa;
+  --blue: #72b7ff;
+  --cyan: #6ee7e0;
+  --pink: #f5a1d5;
+  --yellow: #f8d477;
+  --green: #8ee6b2;
+
+  --radius-lg: 22px;
+  --radius-md: 15px;
+}
+
+/* =========================================
+   GLOBAL BASE
+========================================= */
+
 @layer base {
-  html,
-  body,
-  #root {
+  html {
     min-height: 100%;
+    background: var(--bg-primary);
+    scroll-behavior: smooth;
   }
+
   body {
-    @apply bg-butter font-body text-espresso antialiased;
-    /* faint pixel "workshop floor" tiles, low contrast on purpose */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='4' height='4' fill='%23CBA484' fill-opacity='.28'/%3E%3Crect x='32' y='32' width='4' height='4' fill='%23CBA484' fill-opacity='.28'/%3E%3C/svg%3E");
+    min-height: 100vh;
+    margin: 0;
+    background:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgba(72, 94, 160, 0.20),
+        transparent 55%
+      ),
+      radial-gradient(
+        ellipse at 10% 80%,
+        rgba(101, 72, 160, 0.10),
+        transparent 45%
+      ),
+      var(--bg-primary);
+
+    color: var(--text-primary);
+    font-family: "Nunito Variable", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
+
+  #root {
+    min-height: 100vh;
+  }
+
   h1,
   h2,
-  h3 {
-    @apply font-display font-semibold;
+  h3,
+  h4 {
+    color: var(--text-primary);
+    font-family: "Nunito Variable", sans-serif;
+    font-weight: 800;
   }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  input,
+  textarea,
+  select {
+    color: var(--text-primary);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+  }
+
   ::selection {
-    background: #e8d8bf;
+    background: rgba(167, 139, 250, 0.35);
+    color: white;
   }
+
   :focus-visible {
-    outline: 3px solid #8c6b52;
-    outline-offset: 2px;
+    outline: 2px solid var(--blue);
+    outline-offset: 4px;
   }
 }
 
-@layer components {
-  /* Pixel frame: a 4px stepped outline made only of box-shadows (corners stay notched). */
-  .pixel-box {
-    --frame: var(--cocoa);
-    position: relative;
-    margin: 4px;
-    border-radius: 0;
-    background: var(--cream);
-    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame);
-  }
-  .pixel-btn {
-    --frame: var(--cocoa);
-    position: relative;
-    margin: 4px;
-    border-radius: 0;
-    background: var(--bg);
-    color: var(--ink);
-    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame),
-      inset -4px -4px 0 0 var(--shade), inset 4px 4px 0 0 var(--light);
-  }
-  .pixel-btn:hover { background: var(--hover); }
-  .pixel-btn:active {
-    transform: translateY(2px);
-    box-shadow: 0 -4px 0 0 var(--frame), 0 4px 0 0 var(--frame), -4px 0 0 0 var(--frame), 4px 0 0 0 var(--frame),
-      inset 4px 4px 0 0 var(--shade), inset -4px -4px 0 0 var(--light);
-  }
-  .pixel-btn-primary { --bg: var(--tan); --hover: #D3B093; --shade: var(--tanDark); --light: #E4CBB2; --ink: var(--espresso); }
-  .pixel-btn-secondary { --bg: var(--cream); --hover: var(--butter); --shade: var(--sand); --light: #FFFFF2; --ink: var(--espresso); --frame: #A8866D; }
-  .pixel-btn-ghost { --bg: transparent; --hover: var(--sand); --shade: transparent; --light: transparent; --ink: var(--espresso); --frame: transparent; }
+/* =========================================
+   CUSTOM SCROLLBAR
+========================================= */
 
-  @keyframes pixel-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-  .pixel-bob { animation: pixel-bob 1s steps(2, end) infinite; }
-  @keyframes pixel-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-  .pixel-twinkle { animation: pixel-twinkle 1.6s steps(2, end) infinite; }
+::-webkit-scrollbar {
+  width: 8px;
 }
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #344264;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #586b99;
+}
+
+/* =========================================
+   STARFIELD BACKGROUND
+========================================= */
+
+.starfield {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg-primary);
+}
+
+.starfield::before,
+.starfield::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+
+.starfield::before {
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, white 99%, transparent),
+    radial-gradient(2px 2px at 25% 75%, #b8c9ff 99%, transparent),
+    radial-gradient(1px 1px at 48% 35%, white 99%, transparent),
+    radial-gradient(2px 2px at 72% 15%, #b8c9ff 99%, transparent),
+    radial-gradient(1px 1px at 88% 65%, white 99%, transparent),
+    radial-gradient(1px 1px at 65% 85%, white 99%, transparent);
+
+  background-size:
+    240px 240px,
+    310px 310px,
+    190px 190px,
+    350px 350px,
+    260px 260px,
+    290px 290px;
+
+  opacity: 0.65;
+  animation: stars-drift 100s linear infinite;
+}
+
+.starfield::after {
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 20%,
+      rgba(5, 9, 22, 0.45) 100%
+    );
+}
+
+/* =========================================
+   GLASS PANELS
+========================================= */
+
+.glass-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.glass-panel:hover {
+  border-color: var(--border-light);
+}
+
+/* =========================================
+   GLOW EFFECTS
+========================================= */
+
+.glow-purple {
+  box-shadow: 0 0 35px rgba(167, 139, 250, 0.20);
+}
+
+.glow-blue {
+  box-shadow: 0 0 35px rgba(114, 183, 255, 0.20);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 35px rgba(110, 231, 224, 0.18);
+}
+
+/* =========================================
+   ORBITAL LABORATORY
+========================================= */
+
+.orbit {
+  position: absolute;
+  border: 1px solid rgba(161, 183, 235, 0.18);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.orbit-glow {
+  box-shadow:
+    0 0 25px rgba(114, 183, 255, 0.08),
+    inset 0 0 25px rgba(167, 139, 250, 0.05);
+}
+
+.orbit-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 15px var(--blue);
+}
+
+/* =========================================
+   MISSION STATIONS
+========================================= */
+
+.mission-station {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: rgba(19, 29, 53, 0.88);
+  backdrop-filter: blur(14px);
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.mission-station:hover {
+  transform: translateY(-7px);
+  border-color: var(--border-light);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.30);
+}
+
+/* =========================================
+   CHARACTER ANIMATIONS
+========================================= */
+
+@keyframes character-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+.character-float {
+  animation: character-float 3s ease-in-out infinite;
+}
+
+@keyframes gentle-pulse {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.gentle-pulse {
+  animation: gentle-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes stars-drift {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 240px 310px;
+  }
+}
+
+@keyframes orbit-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orbit-rotate {
+  animation: orbit-rotate 35s linear infinite;
+}
+
+/* =========================================
+   MISSION STATUS
+========================================= */
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 12px var(--green);
+}
+
+.status-running {
+  background: var(--yellow);
+  box-shadow: 0 0 12px var(--yellow);
+}
+
+.status-error {
+  background: #fb7185;
+  box-shadow: 0 0 12px #fb7185;
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
