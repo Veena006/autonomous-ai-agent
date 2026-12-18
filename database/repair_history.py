@@ -209,3 +209,71 @@ def count_identical_errors(
 
     finally:
         connection.close()
+
+
+def sanitize_proposal(proposal: dict, include_code: bool = True) -> dict:
+    """Return a client-safe copy of a repair proposal without server paths."""
+    safe = {
+        "proposal_id": proposal["proposal_id"],
+        "relative_path": proposal["relative_path"],
+        "original_requirement": proposal["original_requirement"],
+        "error_message": proposal["error_message"],
+        "command": proposal["command"],
+        "attempt_number": proposal["attempt_number"],
+        "max_attempts": proposal["max_attempts"],
+        "timeout": proposal["timeout"],
+        "dependency_approved": bool(proposal["dependency_approved"]),
+        "status": proposal["status"],
+        "created_at": proposal["created_at"],
+        "updated_at": proposal["updated_at"],
+        "workflow_started_at": proposal.get("workflow_started_at"),
+    }
+    if include_code:
+        safe["original_content"] = proposal["original_content"]
+        safe["updated_content"] = proposal["updated_content"]
+        safe["diff"] = proposal["diff"]
+    return safe
+
+
+def list_repair_proposals(
+    status: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict:
+    """List repair proposals without exposing server paths or code bodies."""
+    connection = get_database_connection()
+    try:
+        if status:
+            total = connection.execute(
+                "SELECT COUNT(*) FROM repair_proposals WHERE status = ?",
+                (status,),
+            ).fetchone()[0]
+            rows = connection.execute(
+                """
+                SELECT * FROM repair_proposals
+                WHERE status = ?
+                ORDER BY created_at DESC
+                LIMIT ? OFFSET ?
+                """,
+                (status, limit, offset),
+            ).fetchall()
+        else:
+            total = connection.execute("SELECT COUNT(*) FROM repair_proposals").fetchone()[0]
+            rows = connection.execute(
+                """
+                SELECT * FROM repair_proposals
+                ORDER BY created_at DESC
+                LIMIT ? OFFSET ?
+                """,
+                (limit, offset),
+            ).fetchall()
+
+        proposals = []
+        for row in rows:
+            item = dict(row)
+            item["command"] = json.loads(item.pop("command_json"))
+            proposals.append(sanitize_proposal(item, include_code=False))
+
+        return {"total": int(total), "limit": limit, "offset": offset, "proposals": proposals}
+    finally:
+        connection.close()

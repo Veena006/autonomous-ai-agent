@@ -55,7 +55,7 @@ def understand_codebase(project_path: str) -> str:
     Analyze a project and ask the LLM to explain its architecture.
     """
 
-    analysis = analyze_project(project_path)
+    analysis = analyze_project(project_path, check_docker=False)
 
     if not analysis["file_analyses"]:
         raise ValueError("No readable Python files found in the project.")

@@ -116,6 +116,14 @@ def initialize_database():
             """
         )
 
+        exec_columns = {
+            col["name"]
+            for col in connection.execute("PRAGMA table_info(executions)").fetchall()
+        }
+        for col_name in ("project_name", "mission", "task_id"):
+            if col_name not in exec_columns:
+                connection.execute(f"ALTER TABLE executions ADD COLUMN {col_name} TEXT")
+
         connection.commit()
 
         print("Database initialized successfully!")

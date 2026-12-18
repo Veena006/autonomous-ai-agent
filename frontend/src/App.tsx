@@ -14,6 +14,8 @@ const ResultsPage = lazy(() => import("@/pages/ResultsPage"));
 const HistoryPage = lazy(() => import("@/pages/HistoryPage"));
 const StyleGuide = lazy(() => import("@/pages/StyleGuide"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
+const AnalysisPage = lazy(() => import("@/pages/AnalysisPage"));
+const BugsPage = lazy(() => import("@/pages/BugsPage"));
 
 export default function App() {
   return (
@@ -26,7 +28,13 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="hub" element={<AgentHub />} />
           <Route path="upload" element={<ProjectUpload />} />
+
           <Route path="mission" element={<MissionControl />} />
+          <Route path="analysis" element={<AnalysisPage />} />
+          <Route path="bugs" element={<BugsPage />} />
+          <Route path="repair" element={<MissionControl />} />
+          <Route path="features" element={<MissionControl />} />
+
           <Route path="workspace" element={<AgentWorkspace />} />
           <Route path="review" element={<ResultsPage />} />
           <Route path="history" element={<HistoryPage />} />

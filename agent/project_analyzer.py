@@ -15,7 +15,7 @@ from agent.dependency_detector import (
 MAX_PYTHON_FILES = 50
 
 
-def analyze_project(project_path: str) -> dict:
+def analyze_project(project_path: str, check_docker: bool = True) -> dict:
     """
     Scan a project and analyze its Python source files.
     """
@@ -55,20 +55,10 @@ def analyze_project(project_path: str) -> dict:
          packages,
     )
 
-
-
-
-    docker_dependencies = analyze_docker_dependencies(
-        str(root)
-    )
-
-
-
-
-
-
-
-
+    if check_docker:
+        docker_dependencies = analyze_docker_dependencies(str(root))
+    else:
+        docker_dependencies = {"installed": [], "missing": []}
 
     return {
         "project_name": project["project_name"],

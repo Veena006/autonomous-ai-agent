@@ -286,7 +286,23 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "message": modification.get("message"),
         }
 
-    # Step 5: Execute the modified project.
+    # Step 5: Execute the modified project (if a run command was configured).
+    if not saved["command"]:
+        update_repair_proposal_status(
+            proposal_id,
+            "applied",
+            expected_status="approved",
+        )
+        return {
+            "success": True,
+            "status": "completed",
+            "repair_status": "completed",
+            "proposal_id": proposal_id,
+            "backup": modification["backup"],
+            "repair_attempts": saved["attempt_number"],
+            "message": "Modification applied to the project.",
+        }
+
     reexecution = run_project_workflow(
         project_path=saved["project_path"],
         command=saved["command"],

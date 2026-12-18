@@ -60,3 +60,21 @@ def load_summary(project_id: str) -> dict:
 
 def delete_project(project_id: str) -> None:
     shutil.rmtree(project_dir(project_id))
+
+
+def list_summaries() -> list[dict]:
+    """Return saved project summaries sorted newest first."""
+    workspace = _workspace()
+    summaries: list[dict] = []
+    for entry in workspace.iterdir():
+        if not entry.is_dir() or not ID_PATTERN.fullmatch(entry.name):
+            continue
+        summary_file = entry / "summary.json"
+        if not summary_file.is_file():
+            continue
+        try:
+            summaries.append(json.loads(summary_file.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError):
+            continue
+    summaries.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+    return summaries

@@ -18,7 +18,7 @@ def create_task_plan(project_path: str, user_requirement: str) -> dict:
         raise ValueError("User requirement cannot be empty.")
 
     # Understand the existing project.
-    analysis = analyze_project(project_path)
+    analysis = analyze_project(project_path, check_docker=False)
 
     if not analysis["file_analyses"]:
         raise ValueError("No readable Python files found.")

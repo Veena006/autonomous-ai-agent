@@ -16,6 +16,23 @@ DEPENDENCY_FILES = [
 ]
 
 
+# Python import names that differ from their package names.
+PACKAGE_ALIASES = {
+    "dotenv": "python_dotenv",
+    "pil": "pillow",
+    "cv2": "opencv_python",
+    "yaml": "pyyaml",
+    "sklearn": "scikit_learn",
+    "bs4": "beautifulsoup4",
+    "dateutil": "python_dateutil",
+}
+
+
+def _normalize(name: str) -> str:
+    """Normalize package and module names for comparison."""
+    return name.lower().replace("-", "_").replace(".", "_")
+
+
 def detect_dependencies(project_path: str) -> dict:
     """Detect dependency files in a project."""
 
@@ -24,13 +41,11 @@ def detect_dependencies(project_path: str) -> dict:
     if not project.exists() or not project.is_dir():
         raise ValueError("Invalid project directory.")
 
-    detected_files = []
-
-    for filename in DEPENDENCY_FILES:
-        dependency_file = project / filename
-
-        if dependency_file.is_file():
-            detected_files.append(filename)
+    detected_files = [
+        filename
+        for filename in DEPENDENCY_FILES
+        if (project / filename).is_file()
+    ]
 
     return {
         "has_dependencies": bool(detected_files),
@@ -48,11 +63,7 @@ def read_requirements(project_path: str) -> list:
 
     packages = []
 
-    with requirements_file.open(
-        "r",
-        encoding="utf-8",
-    ) as file:
-
+    with requirements_file.open("r", encoding="utf-8") as file:
         for line in file:
             line = line.strip()
 
@@ -72,46 +83,114 @@ def read_requirements(project_path: str) -> list:
 
     return packages
 
+
+def _is_test_file(relative_path: Path) -> bool:
+    """Identify test files and test directories."""
+
+    parts = {part.lower() for part in relative_path.parts}
+    filename = relative_path.name.lower()
+
+    return (
+        filename.startswith("test")
+        or filename.endswith("_test.py")
+        or "tests" in parts
+        or "test" in parts
+    )
+
+
 def map_imports_to_dependencies(
     file_analyses: list,
     declared_packages: list,
 ) -> dict:
     """
-    Match Python imports against declared dependencies.
-    Exclude Python standard-library modules.
+    Match application imports against declared dependencies.
+
+    Excludes:
+    - Python standard-library modules.
+    - Local project modules and packages.
+    - Test files and test-only imports.
     """
 
     imported_modules = set()
+    local_modules = set()
 
+    # Identify local modules from all analyzed project files.
     for file in file_analyses:
-        for module in file["imports"]:
+        relative_path = Path(file.get("relative_path", ""))
+
+        if relative_path.suffix.lower() != ".py":
+            continue
+
+        if relative_path.name == "__init__.py":
+            if relative_path.parent.name:
+                local_modules.add(relative_path.parent.name)
+        else:
+            local_modules.add(relative_path.stem)
+
+        # Include parent package directories.
+        for part in relative_path.parts[:-1]:
+            if part.isidentifier():
+                local_modules.add(part)
+
+    # Collect imports only from application files.
+    for file in file_analyses:
+        relative_path = Path(file.get("relative_path", ""))
+
+        if _is_test_file(relative_path):
+            continue
+
+        for module in file.get("imports", []):
             if module:
                 imported_modules.add(module.split(".")[0])
 
     declared = {
-        package.lower().replace("-", "_").replace(".", "_")
+        _normalize(package)
         for package in declared_packages
     }
 
-    imported = {
-        module.lower().replace("-", "_").replace(".", "_")
-        for module in imported_modules
+    local = {
+        _normalize(module)
+        for module in local_modules
     }
 
-    standard_library = set(sys.stdlib_module_names)
+    standard_library = {
+        _normalize(module)
+        for module in sys.stdlib_module_names
+    }
 
-    matched = sorted(imported & declared)
-    unused = sorted(declared - imported)
+    matched = set()
+    undeclared = set()
 
-    undeclared = sorted(
-        imported - declared - standard_library
-    )
+    for module in imported_modules:
+        normalized = _normalize(module)
+
+        # Ignore standard-library modules.
+        if normalized in standard_library:
+            continue
+
+        # Ignore modules belonging to this project.
+        if normalized in local:
+            continue
+
+        # Map import names to their actual package names.
+        package_name = PACKAGE_ALIASES.get(
+            normalized,
+            normalized,
+        )
+
+        if package_name in declared:
+            matched.add(package_name)
+        else:
+            undeclared.add(module)
+
+    unused = declared - matched
 
     return {
-        "matched_dependencies": matched,
-        "unused_dependencies": unused,
-        "undeclared_imports": undeclared,
+        "matched_dependencies": sorted(matched),
+        "unused_dependencies": sorted(unused),
+        "undeclared_imports": sorted(undeclared),
     }
+
 
 def analyze_docker_dependencies(project_path: str) -> dict:
     """

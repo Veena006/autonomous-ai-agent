@@ -12,6 +12,9 @@ def save_execution(
     exit_code: int | None,
     success: bool,
     repair_attempts: int,
+    project_name: str | None = None,
+    mission: str | None = None,
+    task_id: str | None = None,
 ) -> int:
     """Save an execution record and return its ID."""
 
@@ -28,9 +31,12 @@ def save_execution(
                 stderr,
                 exit_code,
                 success,
-                repair_attempts
+                repair_attempts,
+                project_name,
+                mission,
+                task_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 requirement,
@@ -41,6 +47,9 @@ def save_execution(
                 exit_code,
                 success,
                 repair_attempts,
+                project_name,
+                mission,
+                task_id,
             ),
         )
 
@@ -52,7 +61,17 @@ def save_execution(
         connection.close()
 
 
-def get_execution_history(limit: int = 20):
+def count_executions() -> int:
+    """Return the total number of execution records."""
+    connection = get_database_connection()
+    try:
+        row = connection.execute("SELECT COUNT(*) FROM executions").fetchone()
+        return int(row[0]) if row else 0
+    finally:
+        connection.close()
+
+
+def get_execution_history(limit: int = 20, offset: int = 0):
     """Return the most recent execution records."""
 
     connection = get_database_connection()
@@ -63,12 +82,22 @@ def get_execution_history(limit: int = 20):
             SELECT *
             FROM executions
             ORDER BY created_at DESC, id DESC
-            LIMIT ?
+            LIMIT ? OFFSET ?
             """,
-            (limit,),
+            (limit, offset),
         )
 
         return [dict(row) for row in cursor.fetchall()]
 
+    finally:
+        connection.close()
+
+
+def get_execution_by_id(execution_id: int) -> dict | None:
+    """Return a single execution record by ID."""
+    connection = get_database_connection()
+    try:
+        row = connection.execute("SELECT * FROM executions WHERE id = ?", (execution_id,)).fetchone()
+        return dict(row) if row else None
     finally:
         connection.close()

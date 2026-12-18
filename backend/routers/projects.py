@@ -6,9 +6,10 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
 from agent import project_store
+from agent.file_editor import read_file, validate_file_path
 from agent.project_summary import build_project_summary
 from agent.project_upload import (
     ArchiveTooLargeError,
@@ -27,6 +28,12 @@ CHUNK = 1024 * 1024
 def _clean_name(raw: str) -> str:
     name = re.sub(r"[^A-Za-z0-9 ._-]", "_", raw).strip(" ._")[:80]
     return name or "project"
+
+
+@router.get("")
+def list_projects():
+    """List uploaded project summaries newest-first."""
+    return {"projects": project_store.list_summaries()}
 
 
 @router.post("", status_code=201)
@@ -80,6 +87,30 @@ def get_project(project_id: str):
         return project_store.load_summary(project_id)
     except (project_store.ProjectNotFound, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail="Project not found.") from exc
+
+
+@router.get("/{project_id}/file")
+def get_project_file(project_id: str, path: str = Query(..., min_length=1)):
+    """Safely read a single text file inside an uploaded project."""
+    try:
+        files_root = project_store.files_dir(project_id)
+    except project_store.ProjectNotFound as exc:
+        raise HTTPException(status_code=404, detail="Project not found.") from exc
+
+    try:
+        target = validate_file_path(str(files_root), path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if target.stat().st_size > 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File is too large to preview.")
+
+    try:
+        content = read_file(target)
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=415, detail="Binary files cannot be previewed.") from exc
+
+    return {"project_id": project_id, "path": path, "content": content}
 
 
 @router.delete("/{project_id}", status_code=204)
