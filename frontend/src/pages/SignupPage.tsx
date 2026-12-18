@@ -89,9 +89,9 @@ export const SignupPage: React.FC = () => {
           <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 flex items-start gap-2.5 text-xs text-slate-300">
             <Info className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
             <span>
-              Local session registration: persisted in browser storage since{' '}
-              <code className="font-mono text-emerald-300">backend/main.py</code> does not expose{' '}
-              <code className="font-mono text-amber-300">/auth/register</code>.
+              Backend account registration: persisted in SQLite via{' '}
+              <code className="font-mono text-emerald-300">POST /auth/register</code> with salted
+              password hashing and isolated user execution history.
             </span>
           </div>
 
@@ -110,7 +110,7 @@ export const SignupPage: React.FC = () => {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Veena"
+                  placeholder="Enter your full name"
                   className="lab-input pl-10"
                   required
                 />

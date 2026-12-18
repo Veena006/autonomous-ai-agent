@@ -23,18 +23,36 @@ export interface GenerateCodeRequest {
   requirement: string;
 }
 
+export interface GeneratedFileItem {
+  filename: string;
+  content: string;
+}
+
+export interface SelfCorrectionDetail {
+  attempt: number;
+  error_detected: string;
+  feedback?: string;
+}
+
 export interface GenerateCodeResponse {
   success: boolean;
+  requirement?: string;
+  understanding?: string;
+  plan?: string[];
+  files?: GeneratedFileItem[];
   generated_code: string;
   final_code: string;
   output: string;
   error: string;
   exit_code: number | null;
   timed_out: boolean;
+  self_corrections?: SelfCorrectionDetail[];
+  validation_feedback?: string;
 }
 
 export interface ProjectRepairRequest {
-  project_path: string;
+  project_id?: string;
+  project_path?: string;
   command: string[];
   requirement: string;
   dependency_approved: boolean;
@@ -95,6 +113,11 @@ export interface ExecutionRecord {
   success: number | boolean;
   repair_attempts: number;
   created_at: string;
+  understanding?: string;
+  plan?: string[];
+  files?: GeneratedFileItem[];
+  self_corrections?: SelfCorrectionDetail[];
+  validation_feedback?: string;
 }
 
 export interface HistoryResponse {
@@ -156,6 +179,7 @@ export interface LocalProjectFile {
 
 export interface LocalProject {
   id: string;
+  backendProjectId?: string;
   name: string;
   description: string;
   serverPath?: string;
@@ -171,6 +195,42 @@ export interface LabUser {
   email: string;
   role: string;
   createdAt: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  expires_at: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    created_at?: string;
+    createdAt?: string;
+  };
+}
+
+export interface UploadedProjectFilePayload {
+  path: string;
+  name: string;
+  size_bytes: number;
+  content: string;
+}
+
+export interface UploadedProjectResponse {
+  id: string;
+  name: string;
+  description: string;
+  entry_command: string;
+  created_at: string;
+  files: UploadedProjectFilePayload[];
+  warnings?: string[];
+}
+
+export interface ProjectListResponse {
+  total: number;
+  projects: UploadedProjectResponse[];
 }
 
 export interface ToastNotification {

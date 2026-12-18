@@ -6,8 +6,10 @@ import {
   FileCode2,
   Folder,
   FolderOpen,
+  Loader2,
   Play,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useLab } from '../context/LabContext';
@@ -108,16 +110,11 @@ export const AgentWorkspace: React.FC = () => {
 
   const handleRunRequirement = async (e: React.FormEvent) => {
     e.preventDefault();
-    const task =
-      quickPrompt.trim() ||
-      (activeFile
-        ? `Implement and verify the logic for ${activeFile.name} based on this specification:\n${activeFile.content.slice(0, 1200)}`
-        : '');
+    const task = quickPrompt.trim();
     if (!task || running) return;
     setRunning(true);
     try {
       await startGenerateMission(task);
-      setQuickPrompt('');
     } finally {
       setRunning(false);
     }
@@ -243,27 +240,51 @@ export const AgentWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Autonomous Sandbox Command Bar */}
+      {/* Dynamic Autonomous User Instruction Input */}
       <form
         onSubmit={handleRunRequirement}
-        className="flex items-center gap-2 px-3 py-2 border-b border-slate-800/70 bg-[#070b15]"
+        className="px-3 py-3 border-b border-slate-800/70 bg-[#070b15] space-y-2.5"
       >
-        <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
-        <input
-          type="text"
-          value={quickPrompt}
-          onChange={(e) => setQuickPrompt(e.target.value)}
-          placeholder="Describe a task to generate & execute in Docker sandbox (or click Run to test active script)..."
-          className="flex-1 bg-transparent text-xs text-slate-100 placeholder-slate-500 focus:outline-none font-mono"
-        />
-        <button
-          type="submit"
-          disabled={running || (!quickPrompt.trim() && !activeFile)}
-          className="lab-btn-primary py-1.5 px-3 text-xs"
-        >
-          <Play className="w-3.5 h-3.5" />
-          <span>{running ? 'Running...' : 'Run in Sandbox'}</span>
-        </button>
+        <div className="flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-violet-400 shrink-0 mt-2.5" />
+          <textarea
+            rows={3}
+            value={quickPrompt}
+            onChange={(e) => setQuickPrompt(e.target.value)}
+            placeholder="Describe what you want your AI agent to do..."
+            className="lab-input py-2 px-3 text-xs font-mono min-h-[72px] flex-1"
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={running || !quickPrompt.trim()}
+              className="lab-btn-primary py-1.5 px-3 text-xs"
+            >
+              {running ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
+              <span>{running ? 'Running Agent...' : 'Run Agent'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuickPrompt('')}
+              disabled={running || !quickPrompt}
+              className="lab-btn-ghost py-1.5 px-3 text-xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear Input</span>
+            </button>
+          </div>
+          {activeMission && (
+            <span className="text-[11px] font-mono text-slate-400 truncate max-w-md">
+              Submitted: <span className="text-emerald-300">{activeMission.requirement}</span>
+            </span>
+          )}
+        </div>
       </form>
 
       {/* Code Editor Surface */}
@@ -338,15 +359,47 @@ export const AgentWorkspace: React.FC = () => {
 
       {activeMission && (
         <div className="space-y-2">
-          <h3 className="text-xs font-mono uppercase text-slate-400">Current Activity</h3>
+          <h3 className="text-xs font-mono uppercase text-slate-400">Submitted Instruction</h3>
           <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5">
-            <p className="text-xs font-medium text-white line-clamp-2">{activeMission.requirement}</p>
+            <p className="text-xs font-medium text-white break-words">{activeMission.requirement}</p>
             <p className="text-[11px] font-mono text-emerald-400">
               Mode: {activeMission.mode.toUpperCase()} · {activeMission.status}
             </p>
           </div>
         </div>
       )}
+
+      {activeMission?.generateResult?.plan && activeMission.generateResult.plan.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-mono uppercase text-slate-400">Execution Plan</h3>
+          <ol className="space-y-1 text-xs text-slate-300 bg-slate-900/70 border border-slate-800 rounded-xl p-3 list-decimal list-inside">
+            {activeMission.generateResult.plan.map((step, idx) => (
+              <li key={idx} className="leading-relaxed">
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {activeMission?.generateResult?.self_corrections &&
+        activeMission.generateResult.self_corrections.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-xs font-mono uppercase text-amber-300">Self-Corrections</h3>
+            <div className="space-y-1.5 text-xs bg-slate-900/70 border border-amber-500/30 rounded-xl p-3">
+              {activeMission.generateResult.self_corrections.map((sc) => (
+                <div key={sc.attempt} className="space-y-0.5">
+                  <span className="font-mono text-[10px] text-amber-300">
+                    ATTEMPT #{sc.attempt}
+                  </span>
+                  <p className="text-slate-300 break-words">
+                    {sc.feedback || sc.error_detected}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
     </div>
   );
 

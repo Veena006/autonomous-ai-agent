@@ -3,6 +3,8 @@
 All configuration comes from environment variables (or a local .env file).
 Nothing secret is ever hardcoded here.
 """
+from __future__ import annotations
+
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -27,6 +29,10 @@ class Settings(BaseSettings):
     # SecretStr hides the value in print(), repr() and logs.
     external_llm_api_key: SecretStr = SecretStr("")
     external_llm_model: str = ""
+    external_llm_fallback_models: str = "gemini-3.5-flash,gemini-flash-lite-latest,gemini-flash-latest"
+    external_llm_timeout_seconds: int = Field(default=30, ge=5, le=120)
+    external_llm_max_retries: int = Field(default=2, ge=0, le=5)
+    external_llm_retry_base_delay: float = Field(default=1.0, ge=0.2, le=10.0)
     veena_model_path: str = ""
 
     # ---- Agent loop limits ----
@@ -43,8 +49,20 @@ class Settings(BaseSettings):
     sandbox_max_output_bytes: int = Field(default=20000, ge=1000, le=1_000_000)
     sandbox_network_enabled: bool = False  # secure default: no network
 
-    # ---- Database ----
+    # ---- Database & Storage ----
     database_path: str = "data/agent.db"
+    projects_storage_dir: str = "data/projects"
+    sandbox_work_dir: str = ""
+
+    # ---- Auth & Security ----
+    auth_token_ttl_hours: int = Field(default=168, ge=1, le=720)
+    allow_host_project_paths: bool = False
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:4173,http://127.0.0.1:4173"
+    )
+    cors_origin_regex: str = ""
+    log_level: str = "INFO"
 
     @field_validator("llm_provider", mode="before")
     @classmethod
@@ -62,6 +80,19 @@ class Settings(BaseSettings):
     @property
     def database_file(self) -> Path:
         p = Path(self.database_path)
+        return p if p.is_absolute() else PROJECT_ROOT / p
+
+    @property
+    def projects_dir(self) -> Path:
+        p = Path(self.projects_storage_dir)
+        return p if p.is_absolute() else PROJECT_ROOT / p
+
+    @property
+    def sandbox_temp_dir(self) -> Path | None:
+        raw = self.sandbox_work_dir.strip()
+        if not raw:
+            return None
+        p = Path(raw)
         return p if p.is_absolute() else PROJECT_ROOT / p
 
 

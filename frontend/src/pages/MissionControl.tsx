@@ -231,17 +231,25 @@ export const MissionControl: React.FC = () => {
                   rows={4}
                   value={taskInput}
                   onChange={(e) => setTaskInput(e.target.value)}
-                  placeholder="e.g., Write a Python script that generates Pascal's triangle of 6 rows and verifies symmetry."
+                  placeholder="Describe what you want your AI agent to do..."
                   className="lab-input"
                 />
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTaskInput('')}
+                    disabled={busy || !taskInput}
+                    className="lab-btn-ghost"
+                  >
+                    Clear Input
+                  </button>
                   <button
                     type="submit"
                     disabled={busy || !taskInput.trim()}
                     className="lab-btn-primary"
                   >
                     <Play className="w-4 h-4" />
-                    <span>{busy ? 'Mission Running...' : 'Dispatch Autonomous Mission'}</span>
+                    <span>{busy ? 'Running Agent...' : 'Run Agent'}</span>
                   </button>
                 </div>
               </form>
@@ -375,6 +383,40 @@ export const MissionControl: React.FC = () => {
                   Exit {activeMission.generateResult.exit_code ?? 'N/A'}
                 </span>
               </div>
+
+              {activeMission.generateResult.understanding && (
+                <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                  <span className="text-[11px] font-mono text-emerald-400">AI UNDERSTANDING</span>
+                  <p className="text-xs text-slate-200">{activeMission.generateResult.understanding}</p>
+                </div>
+              )}
+
+              {activeMission.generateResult.plan && activeMission.generateResult.plan.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                  <span className="text-[11px] font-mono text-violet-300">EXECUTION PLAN</span>
+                  <ol className="text-xs text-slate-300 list-decimal list-inside space-y-0.5">
+                    {activeMission.generateResult.plan.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {activeMission.generateResult.files && activeMission.generateResult.files.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                  <span className="text-[11px] font-mono text-cyan-300">GENERATED FILES</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeMission.generateResult.files.map((f) => (
+                      <span
+                        key={f.filename}
+                        className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-200"
+                      >
+                        {f.filename}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {activeMission.generateResult.output && (
                 <div>

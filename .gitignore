@@ -13,12 +13,19 @@ __pycache__/
 .env
 .env.*
 
-# Keep example environment file
+# Keep example environment files
 !.env.example
+!.env.production.example
 
 # Build files
 dist/
 build/
+
+# Persistent runtime database & uploaded user projects
+data/
+*.db
+*.db-wal
+*.db-shm
 
 # Editor files
 .vscode/

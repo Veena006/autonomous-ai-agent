@@ -1,5 +1,7 @@
 """Coordinate persistent AI repair proposals and self-correction."""
 
+from __future__ import annotations
+
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -53,6 +55,7 @@ def create_repair_proposal(
     timeout: int,
     dependency_approved: bool,
     workflow_started_at: str | None = None,
+    user_id: str | None = None,
 ) -> dict:
     """Generate and persist a new repair proposal."""
 
@@ -77,6 +80,7 @@ def create_repair_proposal(
         timeout=timeout,
         dependency_approved=dependency_approved,
         workflow_started_at=workflow_started_at,
+        user_id=user_id,
     )
 
     saved_proposal = get_repair_proposal(proposal_id)
@@ -97,6 +101,7 @@ def run_repair_workflow(
     original_requirement: str,
     dependency_approved: bool = False,
     timeout: int = 30,
+    user_id: str | None = None,
 ) -> dict:
     """Execute a project and prepare a persistent repair proposal."""
 
@@ -168,6 +173,7 @@ def run_repair_workflow(
         timeout=timeout,
         dependency_approved=dependency_approved,
         workflow_started_at=workflow_started_at,
+        user_id=user_id,
     )
 
     return {
@@ -179,7 +185,7 @@ def run_repair_workflow(
     }
 
 
-def approve_repair_proposal(proposal_id: str) -> dict:
+def approve_repair_proposal(proposal_id: str, user_id: str | None = None) -> dict:
     """Approve, apply, and execute a saved repair proposal."""
 
     settings = get_settings()
@@ -192,6 +198,13 @@ def approve_repair_proposal(proposal_id: str) -> dict:
             "success": False,
             "status": "not_found",
             "message": "Repair proposal not found.",
+        }
+
+    if user_id is not None and saved.get("user_id") != user_id:
+        return {
+            "success": False,
+            "status": "forbidden",
+            "message": "You do not have access to this repair proposal.",
         }
 
     if saved["status"] != "pending":
@@ -390,6 +403,7 @@ def approve_repair_proposal(proposal_id: str) -> dict:
         timeout=saved["timeout"],
         dependency_approved=bool(saved["dependency_approved"]),
         workflow_started_at=saved["workflow_started_at"],
+        user_id=saved.get("user_id"),
     )
 
     return {

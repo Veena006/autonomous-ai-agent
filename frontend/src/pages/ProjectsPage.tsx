@@ -116,11 +116,12 @@ export const ProjectsPage: React.FC = () => {
               >
                 Open in Workspace
               </button>
-              {proj.serverPath && (
+              {(proj.backendProjectId || proj.serverPath) && (
                 <button
                   onClick={async () => {
                     await startRepairMission({
-                      project_path: proj.serverPath!,
+                      project_id: proj.backendProjectId,
+                      project_path: proj.serverPath,
                       command: (proj.entryCommand || 'python main.py').split(/\s+/),
                       requirement: proj.description,
                       dependency_approved: false,
@@ -129,7 +130,7 @@ export const ProjectsPage: React.FC = () => {
                     navigate('/missions');
                   }}
                   className="lab-btn-ghost py-2 px-3 text-xs"
-                  title="Run project repair on server path"
+                  title="Run project repair in Docker sandbox"
                 >
                   <Wrench className="w-3.5 h-3.5 text-violet-300" />
                 </button>

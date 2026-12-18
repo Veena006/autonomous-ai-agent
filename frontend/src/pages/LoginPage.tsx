@@ -77,9 +77,9 @@ export const LoginPage: React.FC = () => {
           <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-3 flex items-start gap-2.5 text-xs text-slate-300">
             <Info className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
             <span>
-              Local lab session mode: <code className="font-mono text-emerald-300">backend/main.py</code>{' '}
-              does not yet expose <code className="font-mono text-amber-300">/auth/*</code> routes,
-              so credentials are stored locally in your browser session.
+              Backend session mode: credentials are verified via{' '}
+              <code className="font-mono text-emerald-300">POST /auth/login</code> and issued a
+              revocable bearer token for isolated history and project storage.
             </span>
           </div>
 

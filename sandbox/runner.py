@@ -6,6 +6,9 @@ from typing import Optional
 import docker
 import requests
 from docker.errors import DockerException
+
+from config.settings import get_settings
+
 MAX_OUTPUT_BYTES = 1_000_000
 
 
@@ -38,28 +41,38 @@ def create_docker_client():
 
 def execute_python_code(
     code: str,
-    timeout: int = 10,
+    timeout: Optional[int] = None,
 ) -> ExecutionResult:
     """Execute Python code inside an isolated Docker container."""
+
+    settings = get_settings()
+    effective_timeout = timeout if timeout is not None else settings.sandbox_timeout_seconds
+    nano_cpus = int(settings.sandbox_cpu_limit * 1_000_000_000)
+    max_output = min(settings.sandbox_max_output_bytes, MAX_OUTPUT_BYTES)
 
     client = create_docker_client()
     container = None
 
     try:
         container = client.containers.create(
-            image="agent-sandbox:latest",
+            image=settings.sandbox_image,
             command=["python", "-c", code],
             detach=True,
-            network_disabled=True,
-            mem_limit="256m",
-            nano_cpus=500_000_000,
-            pids_limit=64,
+            network_disabled=not settings.sandbox_network_enabled,
+            mem_limit=settings.sandbox_memory_limit,
+            nano_cpus=nano_cpus,
+            pids_limit=settings.sandbox_pids_limit,
             read_only=True,
+            tmpfs={"/tmp": "rw,noexec,nosuid,size=16m"},
             user="10001:10001",
             working_dir="/workspace",
             security_opt=["no-new-privileges:true"],
             cap_drop=["ALL"],
-                        log_config=docker.types.LogConfig(
+            environment={
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONUNBUFFERED": "1",
+            },
+            log_config=docker.types.LogConfig(
                 type="local",
                 config={
                     "max-size": "1m",
@@ -71,7 +84,7 @@ def execute_python_code(
         container.start()
 
         try:
-            result = container.wait(timeout=timeout)
+            result = container.wait(timeout=effective_timeout)
             exit_code = result["StatusCode"]
 
             output = container.logs(
@@ -79,10 +92,10 @@ def execute_python_code(
                 stderr=True,
             )
 
-            output_text = output[:MAX_OUTPUT_BYTES].decode(
-    "utf-8",
-    errors="replace",
-)
+            output_text = output[:max_output].decode(
+                "utf-8",
+                errors="replace",
+            )
 
             return ExecutionResult(
                 success=exit_code == 0,
@@ -103,7 +116,7 @@ def execute_python_code(
             return ExecutionResult(
                 success=False,
                 stdout="",
-                stderr=f"Execution exceeded the {timeout}-second time limit.",
+                stderr=f"Execution exceeded the {effective_timeout}-second time limit.",
                 exit_code=None,
                 timed_out=True,
             )

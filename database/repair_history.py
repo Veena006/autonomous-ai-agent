@@ -1,5 +1,7 @@
 """Store and manage persistent AI repair proposals."""
 
+from __future__ import annotations
+
 import json
 import uuid
 
@@ -20,6 +22,7 @@ def save_repair_proposal(
     timeout: int = 30,
     dependency_approved: bool = False,
     workflow_started_at: str | None = None,
+    user_id: str | None = None,
 ) -> str:
     """Save a repair proposal and return its unique ID."""
 
@@ -32,6 +35,7 @@ def save_repair_proposal(
             """
             INSERT INTO repair_proposals (
                 proposal_id,
+                user_id,
                 project_path,
                 relative_path,
                 original_requirement,
@@ -47,12 +51,13 @@ def save_repair_proposal(
                 workflow_started_at
             )
             VALUES (
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                 COALESCE(?, CURRENT_TIMESTAMP)
             )
             """,
             (
                 proposal_id,
+                user_id,
                 project_path,
                 relative_path,
                 original_requirement,

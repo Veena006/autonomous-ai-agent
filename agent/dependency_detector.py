@@ -1,8 +1,10 @@
 """Detect and read dependency files in an existing project."""
 
 from pathlib import Path
+import pkgutil
 import re
 import sys
+import sysconfig
 
 from sandbox.project_runner import check_docker_dependencies
 
@@ -72,6 +74,17 @@ def read_requirements(project_path: str) -> list:
 
     return packages
 
+def _get_stdlib_module_names() -> set[str]:
+    if hasattr(sys, "stdlib_module_names"):
+        return set(sys.stdlib_module_names)
+    names = set(sys.builtin_module_names)
+    stdlib_path = sysconfig.get_paths().get("stdlib")
+    if stdlib_path:
+        for mod in pkgutil.iter_modules([stdlib_path]):
+            names.add(mod.name)
+    return names
+
+
 def map_imports_to_dependencies(
     file_analyses: list,
     declared_packages: list,
@@ -98,7 +111,7 @@ def map_imports_to_dependencies(
         for module in imported_modules
     }
 
-    standard_library = set(sys.stdlib_module_names)
+    standard_library = _get_stdlib_module_names()
 
     matched = sorted(imported & declared)
     unused = sorted(declared - imported)

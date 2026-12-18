@@ -348,6 +348,27 @@ export const ResultsPage: React.FC = () => {
                 </div>
               </div>
 
+              {(selected.understanding || (selected.plan && selected.plan.length > 0) || selected.validation_feedback) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {selected.understanding && (
+                    <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                      <span className="font-mono text-[10px] text-emerald-400">AI UNDERSTANDING</span>
+                      <p className="text-slate-200 leading-relaxed">{selected.understanding}</p>
+                    </div>
+                  )}
+                  {selected.plan && selected.plan.length > 0 && (
+                    <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                      <span className="font-mono text-[10px] text-violet-300">EXECUTION PLAN</span>
+                      <ol className="list-decimal list-inside text-slate-300 space-y-0.5">
+                        {selected.plan.map((step, idx) => (
+                          <li key={idx}>{step}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Stdout & Stderr */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>

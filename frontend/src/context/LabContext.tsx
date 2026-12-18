@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { agentApi, DEFAULT_API_BASE_URL } from '../services/api';
+import { agentApi, ApiError, DEFAULT_API_BASE_URL } from '../services/api';
 import {
   AgentCompanionState,
   BackendStatus,
@@ -29,38 +29,10 @@ import { detectLanguageFromFilename } from '../utils/format';
 const STORAGE_KEYS = {
   apiBaseUrl: 'agentlab_api_base_url',
   user: 'agentlab_user',
-  usersDb: 'agentlab_local_users',
+  authToken: 'agentlab_auth_token',
   projects: 'agentlab_projects',
   missions: 'agentlab_missions',
   sleeping: 'agentlab_companion_sleeping',
-};
-
-const DEFAULT_STARTER_PROJECT: LocalProject = {
-  id: 'starter-lab-sandbox',
-  name: 'agentlab-starter',
-  description: 'Local workspace scratchpad for inspecting generated Python scripts and sandbox output.',
-  createdAt: new Date().toISOString(),
-  source: 'starter',
-  files: [
-    {
-      id: 'starter-main-py',
-      path: 'main.py',
-      name: 'main.py',
-      language: 'python',
-      sizeBytes: 245,
-      updatedAt: new Date().toISOString(),
-      content: `# AgentLab Starter Script\n# Submit a mission from Agent Hub or run code via the FastAPI backend.\n\ndef fibonacci(n: int) -> list[int]:\n    seq = [0, 1]\n    for _ in range(2, n):\n        seq.append(seq[-1] + seq[-2])\n    return seq[:n]\n\nif __name__ == "__main__":\n    print("Fibonacci(10):", fibonacci(10))\n`,
-    },
-    {
-      id: 'starter-readme-md',
-      path: 'README.md',
-      name: 'README.md',
-      language: 'markdown',
-      sizeBytes: 210,
-      updatedAt: new Date().toISOString(),
-      content: `# AgentLab Workspace\n\n- Generated code from \`POST /generate\` automatically opens here.\n- Uploaded Python projects can be inspected safely without browser execution.\n- Real execution runs exclusively inside the backend Docker sandbox.\n`,
-    },
-  ],
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -81,17 +53,21 @@ function writeStorage<T>(key: string, value: T): void {
   }
 }
 
-interface StoredUserRecord extends LabUser {
-  passwordHash: string;
-}
-
-function simpleHash(input: string): string {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash << 5) - hash + input.charCodeAt(i);
-    hash |= 0;
-  }
-  return `lab_${Math.abs(hash).toString(16)}_${input.length}`;
+function normalizeUser(raw: {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  createdAt?: string;
+  created_at?: string;
+}): LabUser {
+  return {
+    id: raw.id,
+    name: raw.name,
+    email: raw.email,
+    role: raw.role,
+    createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
+  };
 }
 
 export interface TerminalEntry {
@@ -129,6 +105,13 @@ interface LabContextValue {
 
   // Projects & Workspace
   projects: LocalProject[];
+  refreshProjects: () => Promise<void>;
+  uploadProjectToBackend: (params: {
+    name: string;
+    description: string;
+    entryCommand: string;
+    files: File[];
+  }) => Promise<LocalProject>;
   activeProjectId: string;
   setActiveProjectId: (id: string) => void;
   activeFileId: string | null;
@@ -153,8 +136,9 @@ interface LabContextValue {
     repairAttempts: number;
   };
 
-  // Auth (Local lab session)
+  // Auth (Backend bearer session)
   user: LabUser | null;
+  authToken: string | null;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   register: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
@@ -187,11 +171,10 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [activeMissionId, setActiveMissionId] = useState<string | null>(null);
 
-  const [projects, setProjects] = useState<LocalProject[]>(() => {
-    const saved = readStorage<LocalProject[]>(STORAGE_KEYS.projects, []);
-    return saved.length > 0 ? saved : [DEFAULT_STARTER_PROJECT];
-  });
-  const [activeProjectId, setActiveProjectId] = useState<string>(() => projects[0]?.id ?? DEFAULT_STARTER_PROJECT.id);
+  const [projects, setProjects] = useState<LocalProject[]>(() =>
+    readStorage<LocalProject[]>(STORAGE_KEYS.projects, []).filter((p) => p.source !== 'starter'),
+  );
+  const [activeProjectId, setActiveProjectId] = useState<string>(() => projects[0]?.id ?? '');
   const [activeFileId, setActiveFileId] = useState<string | null>(() => projects[0]?.files[0]?.id ?? null);
   const [openTabIds, setOpenTabIds] = useState<string[]>(() =>
     projects[0]?.files[0]?.id ? [projects[0].files[0].id] : [],
@@ -216,7 +199,21 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     repairAttempts: 0,
   });
 
-  const [user, setUser] = useState<LabUser | null>(() => readStorage<LabUser | null>(STORAGE_KEYS.user, null));
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.authToken);
+    } catch {
+      return null;
+    }
+  });
+  const [user, setUser] = useState<LabUser | null>(() => {
+    try {
+      if (!localStorage.getItem(STORAGE_KEYS.authToken)) return null;
+    } catch {
+      return null;
+    }
+    return readStorage<LabUser | null>(STORAGE_KEYS.user, null);
+  });
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
   const resetStateTimer = useRef<number | null>(null);
 
@@ -300,23 +297,118 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [apiBaseUrl]);
 
-  const refreshHistory = useCallback(async () => {
-    setHistoryLoading(true);
+  const clearAuthSession = useCallback(() => {
+    setAuthToken(null);
+    setUser(null);
+    setHistory([]);
     setHistoryError(null);
+    setMissions([]);
+    setActiveMissionId(null);
+    setProjects([]);
+    setActiveProjectId('');
+    setActiveFileId(null);
+    setOpenTabIds([]);
     try {
-      const data = await agentApi.getHistory(apiBaseUrl);
-      setHistory(Array.isArray(data.executions) ? data.executions : []);
-    } catch (err) {
-      setHistoryError(err instanceof Error ? err.message : 'Failed to load execution history.');
-    } finally {
-      setHistoryLoading(false);
+      localStorage.removeItem(STORAGE_KEYS.authToken);
+      localStorage.removeItem(STORAGE_KEYS.user);
+      localStorage.removeItem(STORAGE_KEYS.missions);
+    } catch {
+      // Ignore storage errors
     }
-  }, [apiBaseUrl]);
+  }, []);
+
+  const refreshHistory = useCallback(
+    async (tokenOverride?: string | null) => {
+      const tokenToUse = tokenOverride !== undefined ? tokenOverride : authToken;
+      if (!tokenToUse) {
+        setHistory([]);
+        setHistoryError(null);
+        return;
+      }
+      setHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        const data = await agentApi.getHistory(apiBaseUrl, tokenToUse);
+        setHistory(Array.isArray(data.executions) ? data.executions : []);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+          setHistoryError('Sign in required to load execution history.');
+        } else {
+          setHistoryError(err instanceof Error ? err.message : 'Failed to load execution history.');
+        }
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [apiBaseUrl, authToken, clearAuthSession],
+  );
+
+  const refreshProjects = useCallback(
+    async (tokenOverride?: string | null) => {
+      const tokenToUse = tokenOverride !== undefined ? tokenOverride : authToken;
+      if (!tokenToUse) return;
+      try {
+        const res = await agentApi.listProjects(apiBaseUrl, tokenToUse);
+        const backendProjects: LocalProject[] = res.projects.map((p) => ({
+          id: p.id,
+          backendProjectId: p.id,
+          name: p.name,
+          description: p.description,
+          entryCommand: p.entry_command,
+          createdAt: p.created_at,
+          source: 'upload',
+          files: p.files.map((f, idx) => ({
+            id: `${p.id}-${idx}-${f.path}`,
+            path: f.path,
+            name: f.name,
+            content: f.content,
+            sizeBytes: f.size_bytes,
+            language: detectLanguageFromFilename(f.name),
+            updatedAt: p.created_at,
+          })),
+        }));
+        setProjects((prev) => {
+          const localOnly = prev.filter((item) => !item.backendProjectId && item.source !== 'starter');
+          return [...backendProjects, ...localOnly];
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+        }
+      }
+    },
+    [apiBaseUrl, authToken, clearAuthSession],
+  );
 
   useEffect(() => {
     void checkBackendConnection();
-    void refreshHistory();
-  }, [checkBackendConnection, refreshHistory]);
+  }, [checkBackendConnection]);
+
+  useEffect(() => {
+    if (!authToken) {
+      setHistory([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const me = await agentApi.getMe(apiBaseUrl, authToken);
+        if (cancelled) return;
+        const normalized = normalizeUser(me.user);
+        setUser(normalized);
+        writeStorage(STORAGE_KEYS.user, normalized);
+        await Promise.all([refreshHistory(authToken), refreshProjects(authToken)]);
+      } catch (err) {
+        if (!cancelled && err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, authToken, clearAuthSession, refreshHistory, refreshProjects]);
 
   useEffect(() => {
     writeStorage(STORAGE_KEYS.projects, projects);
@@ -405,6 +497,10 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteProject = useCallback(
     (projectId: string) => {
+      const target = projects.find((p) => p.id === projectId);
+      if (target?.backendProjectId && authToken) {
+        void agentApi.deleteProject(apiBaseUrl, target.backendProjectId, authToken).catch(() => {});
+      }
       setProjects((prev) => {
         const next = prev.filter((p) => p.id !== projectId);
         if (activeProjectId === projectId && next[0]) {
@@ -414,7 +510,58 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return next;
       });
     },
-    [activeProjectId],
+    [activeProjectId, apiBaseUrl, authToken, projects],
+  );
+
+  const uploadProjectToBackend = useCallback(
+    async (params: {
+      name: string;
+      description: string;
+      entryCommand: string;
+      files: File[];
+    }): Promise<LocalProject> => {
+      if (!authToken) {
+        throw new ApiError(401, 'Please sign in to upload projects to the backend.');
+      }
+      const formData = new FormData();
+      formData.append('name', params.name.trim());
+      formData.append('description', params.description.trim());
+      formData.append('entry_command', params.entryCommand.trim() || 'python main.py');
+      for (const file of params.files) {
+        formData.append('files', file, file.name);
+      }
+
+      const uploaded = await agentApi.uploadProject(apiBaseUrl, formData, authToken);
+      const created: LocalProject = {
+        id: uploaded.id,
+        backendProjectId: uploaded.id,
+        name: uploaded.name,
+        description: uploaded.description,
+        entryCommand: uploaded.entry_command,
+        createdAt: uploaded.created_at,
+        source: 'upload',
+        files: uploaded.files.map((f, idx) => ({
+          id: `${uploaded.id}-${idx}-${f.path}`,
+          path: f.path,
+          name: f.name,
+          content: f.content,
+          sizeBytes: f.size_bytes,
+          language: detectLanguageFromFilename(f.name),
+          updatedAt: uploaded.created_at,
+        })),
+      };
+
+      setProjects((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
+      setActiveProjectId(created.id);
+      if (created.files[0]) {
+        setActiveFileId(created.files[0].id);
+        setOpenTabIds((prev) =>
+          prev.includes(created.files[0].id) ? prev : [...prev, created.files[0].id],
+        );
+      }
+      return created;
+    },
+    [apiBaseUrl, authToken],
   );
 
   const addGeneratedFilesToWorkspace = useCallback(
@@ -423,37 +570,40 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '')
-        .slice(0, 24) || 'mission_task';
+        .slice(0, 28) || 'task';
 
-      const files: LocalProjectFile[] = [
-        {
-          id: `gen-final-${Date.now()}`,
-          path: 'final_solution.py',
-          name: 'final_solution.py',
-          language: 'python',
-          content: res.final_code || res.generated_code,
-          sizeBytes: new Blob([res.final_code || res.generated_code]).size,
-          updatedAt: new Date().toISOString(),
-        },
-      ];
-
-      if (res.generated_code && res.generated_code !== res.final_code) {
-        files.push({
-          id: `gen-orig-${Date.now()}`,
-          path: 'initial_draft.py',
-          name: 'initial_draft.py',
-          language: 'python',
-          content: res.generated_code,
-          sizeBytes: new Blob([res.generated_code]).size,
-          updatedAt: new Date().toISOString(),
-        });
-      }
+      const nowIso = new Date().toISOString();
+      const dynamicFiles: LocalProjectFile[] =
+        res.files && res.files.length > 0
+          ? res.files.map((item, idx) => {
+              const name = item.filename.split('/').pop() || item.filename;
+              return {
+                id: `gen-${Date.now()}-${idx}`,
+                path: item.filename,
+                name,
+                language: detectLanguageFromFilename(name),
+                content: item.content,
+                sizeBytes: new Blob([item.content]).size,
+                updatedAt: nowIso,
+              };
+            })
+          : [
+              {
+                id: `gen-final-${Date.now()}`,
+                path: `${slug}.py`,
+                name: `${slug}.py`,
+                language: 'python',
+                content: res.final_code || res.generated_code,
+                sizeBytes: new Blob([res.final_code || res.generated_code]).size,
+                updatedAt: nowIso,
+              },
+            ];
 
       const project = createProject({
-        name: `mission_${slug}`,
+        name: slug,
         description: requirement,
         source: 'generated',
-        files,
+        files: dynamicFiles,
       });
 
       if (project.files[0]) {
@@ -466,28 +616,31 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loadExecutionIntoWorkspace = useCallback(
     (record: ExecutionRecord) => {
       const code = record.final_code || record.generated_code || '';
-      const files: LocalProjectFile[] = [
-        {
-          id: `hist-final-${record.id}-${Date.now()}`,
-          path: `execution_${record.id}.py`,
-          name: `execution_${record.id}.py`,
-          language: 'python',
-          content: code,
-          sizeBytes: new Blob([code]).size,
-          updatedAt: record.created_at,
-        },
-      ];
-      if (record.generated_code && record.final_code && record.generated_code !== record.final_code) {
-        files.push({
-          id: `hist-init-${record.id}-${Date.now()}`,
-          path: `execution_${record.id}_initial.py`,
-          name: `execution_${record.id}_initial.py`,
-          language: 'python',
-          content: record.generated_code,
-          sizeBytes: new Blob([record.generated_code]).size,
-          updatedAt: record.created_at,
-        });
-      }
+      const files: LocalProjectFile[] =
+        record.files && record.files.length > 0
+          ? record.files.map((item, idx) => {
+              const name = item.filename.split('/').pop() || item.filename;
+              return {
+                id: `hist-${record.id}-${idx}-${Date.now()}`,
+                path: item.filename,
+                name,
+                language: detectLanguageFromFilename(name),
+                content: item.content,
+                sizeBytes: new Blob([item.content]).size,
+                updatedAt: record.created_at,
+              };
+            })
+          : [
+              {
+                id: `hist-final-${record.id}-${Date.now()}`,
+                path: `run_${record.id}.py`,
+                name: `run_${record.id}.py`,
+                language: 'python',
+                content: code,
+                sizeBytes: new Blob([code]).size,
+                updatedAt: record.created_at,
+              },
+            ];
 
       const proj = createProject({
         name: `run_${record.id}`,
@@ -507,7 +660,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (record.stdout) appendTerminalLog('stdout', `[Run #${record.id}] ${record.stdout}`);
       if (record.stderr) appendTerminalLog('stderr', `[Run #${record.id}] ${record.stderr}`);
       setAgentReasoning(
-        `Loaded historical execution #${record.id} (${record.repair_attempts} repair attempts).`,
+        record.understanding ||
+          `Loaded historical execution #${record.id} (${record.repair_attempts} repair attempts).`,
       );
     },
     [appendTerminalLog, createProject, openFileInWorkspace],
@@ -533,101 +687,80 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mode: 'generate',
         requirement: trimmed,
         status: 'running',
-        currentStageIndex: 0,
-        completedStages: [],
+        currentStageIndex: 1,
+        completedStages: [0],
         retryCount: 0,
         startedAt,
         logs: [
-          makeLog('Task received', 'info', `Received task: "${trimmed}"`),
-          makeLog('Task analysis', 'info', 'Dispatching task to FastAPI /generate autonomous pipeline...'),
+          makeLog('Task received', 'info', `User instruction: "${trimmed}"`),
+          makeLog('Task analysis', 'info', 'Sending instruction to FastAPI /generate for dynamic planning, generation, and Docker sandbox execution...'),
         ],
       };
 
       setMissions((prev) => [initialMission, ...prev]);
       setActiveMissionId(missionId);
       setAgentState('THINKING');
-      setAgentReasoning(`Analyzing requirement: "${trimmed}". Preparing code synthesis & Docker sandbox execution.`);
-      appendTerminalLog('system', `Starting autonomous mission: ${trimmed}`);
-
-      // Advance visible pipeline milestones smoothly while awaiting synchronous POST /generate
-      const stageTimers: number[] = [];
-      stageTimers.push(
-        window.setTimeout(() => {
-          setAgentState('PLANNING');
-          updateMission(missionId, (m) =>
-            m.status !== 'running'
-              ? m
-              : {
-                  ...m,
-                  currentStageIndex: 2,
-                  completedStages: [0, 1],
-                  logs: [...m.logs, makeLog('Planning', 'info', 'Structuring Python implementation plan and security constraints.')],
-                },
-          );
-        }, 550),
-      );
-      stageTimers.push(
-        window.setTimeout(() => {
-          setAgentState('CODING');
-          updateMission(missionId, (m) =>
-            m.status !== 'running'
-              ? m
-              : {
-                  ...m,
-                  currentStageIndex: 3,
-                  completedStages: [0, 1, 2],
-                  logs: [...m.logs, makeLog('Code generation', 'info', 'Generating Python source code via configured LLM provider...')],
-                },
-          );
-        }, 1400),
-      );
-      stageTimers.push(
-        window.setTimeout(() => {
-          setAgentState('EXECUTING');
-          updateMission(missionId, (m) =>
-            m.status !== 'running'
-              ? m
-              : {
-                  ...m,
-                  currentStageIndex: 4,
-                  completedStages: [0, 1, 2, 3],
-                  logs: [
-                    ...m.logs,
-                    makeLog('Sandbox execution', 'info', 'Executing code inside isolated Docker container (no network, read-only rootfs)...'),
-                  ],
-                },
-          );
-        }, 2800),
-      );
+      setAgentReasoning(`Processing user instruction: "${trimmed}".`);
+      appendTerminalLog('system', `Submitted user instruction: ${trimmed}`);
 
       try {
-        const result = await agentApi.generateCode(apiBaseUrl, { requirement: trimmed });
-        stageTimers.forEach((t) => window.clearTimeout(t));
+        if (!authToken) {
+          throw new ApiError(401, 'Please sign in first to run autonomous coding missions.');
+        }
+        const result = await agentApi.generateCode(apiBaseUrl, { requirement: trimmed }, authToken);
         const endedAt = Date.now();
-        const selfCorrected =
+        const repairCount = result.self_corrections?.length ?? (
           Boolean(result.generated_code) &&
           Boolean(result.final_code) &&
-          result.generated_code.trim() !== result.final_code.trim();
+          result.generated_code.trim() !== result.final_code.trim()
+            ? 1
+            : 0
+        );
+        const selfCorrected = repairCount > 0;
 
-        const resultLogs: MissionLogEntry[] = [
-          makeLog('Output evaluation', result.success ? 'success' : 'warn', `Container exited with code ${result.exit_code ?? 'N/A'}.`),
-        ];
-        if (selfCorrected) {
+        const resultLogs: MissionLogEntry[] = [];
+        if (result.understanding) {
+          resultLogs.push(makeLog('Task analysis', 'info', result.understanding));
+        }
+        if (result.plan && result.plan.length > 0) {
+          resultLogs.push(makeLog('Planning', 'info', result.plan.join(' → ')));
+        }
+        if (result.files && result.files.length > 0) {
           resultLogs.push(
-            makeLog('Error detection', 'warn', 'Initial output or execution triggered autonomous self-correction.'),
-            makeLog('Self-correction', 'info', 'Agent generated repaired Python implementation.'),
-            makeLog('Retrying', 'info', 'Re-executed repaired code inside Docker sandbox.'),
+            makeLog(
+              'Code generation',
+              'info',
+              `Generated files: ${result.files.map((f) => f.filename).join(', ')}`,
+            ),
           );
+        }
+        resultLogs.push(
+          makeLog(
+            'Output evaluation',
+            result.success ? 'success' : 'warn',
+            `Sandbox exited with code ${result.exit_code ?? 'N/A'}.${result.validation_feedback ? ` ${result.validation_feedback}` : ''}`,
+          ),
+        );
+        if (result.self_corrections && result.self_corrections.length > 0) {
+          for (const sc of result.self_corrections) {
+            resultLogs.push(
+              makeLog(
+                'Self-correction',
+                'warn',
+                `Attempt #${sc.attempt}: ${sc.feedback || sc.error_detected}`,
+              ),
+            );
+          }
         }
         resultLogs.push(
           makeLog(
             'Final completion',
             result.success ? 'success' : 'error',
             result.success
-              ? 'Code passed sandbox execution and output validation.'
+              ? 'Code passed Docker sandbox execution and output validation.'
               : result.timed_out
                 ? 'Execution exceeded configured sandbox timeout.'
-                : 'Execution finished with errors after bounded retries.',
+                : result.validation_feedback || 'Execution finished with errors.',
           ),
         );
 
@@ -644,7 +777,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             completedStages: completedList,
             endedAt,
             durationMs: endedAt - startedAt,
-            retryCount: selfCorrected ? 1 : 0,
+            retryCount: repairCount,
             generateResult: result,
             logs: [...m.logs, ...resultLogs],
           };
@@ -656,14 +789,15 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           exitCode: result.exit_code,
           timedOut: result.timed_out,
           success: result.success,
-          repairAttempts: selfCorrected ? 1 : 0,
+          repairAttempts: repairCount,
         });
         setAgentReasoning(
-          result.success
-            ? selfCorrected
-              ? 'Initial draft encountered an issue and was autonomously repaired and verified inside the Docker sandbox.'
-              : 'Generated code passed Docker sandbox execution and output validation on the first run.'
-            : `Sandbox execution failed (exit code ${result.exit_code ?? 'N/A'}). Review stderr in the terminal.`,
+          result.understanding
+            ? `${result.understanding}${result.validation_feedback ? ` — ${result.validation_feedback}` : ''}`
+            : result.validation_feedback ||
+              (result.success
+                ? 'Generated code passed Docker sandbox execution and validation.'
+                : `Sandbox execution failed (exit code ${result.exit_code ?? 'N/A'}).`),
         );
 
         if (result.output) appendTerminalLog('stdout', result.output);
@@ -677,13 +811,15 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           title: result.success ? 'Mission completed' : 'Mission failed',
           description: result.success
             ? 'Code executed and validated in the secure sandbox.'
-            : result.error || 'Check terminal output for details.',
+            : result.error || result.validation_feedback || 'Check terminal output for details.',
         });
 
         resetStateTimer.current = window.setTimeout(() => setRawAgentState('IDLE'), 7000);
         return updatedRun;
       } catch (err) {
-        stageTimers.forEach((t) => window.clearTimeout(t));
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+        }
         const endedAt = Date.now();
         const message = err instanceof Error ? err.message : 'Mission request failed.';
         updateMission(missionId, (m) => ({
@@ -707,6 +843,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addGeneratedFilesToWorkspace,
       apiBaseUrl,
       appendTerminalLog,
+      authToken,
+      clearAuthSession,
       isSleeping,
       pushToast,
       refreshHistory,
@@ -722,13 +860,14 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         writeStorage(STORAGE_KEYS.sleeping, false);
       }
 
+      const targetLabel = request.project_path || request.project_id || 'project';
       const missionId = `repair-${Date.now()}`;
       const startedAt = Date.now();
       const initialMission: MissionRun = {
         id: missionId,
         mode: 'repair',
         requirement: request.requirement,
-        projectPath: request.project_path,
+        projectPath: targetLabel,
         command: request.command,
         status: 'running',
         currentStageIndex: 1,
@@ -736,7 +875,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         retryCount: 0,
         startedAt,
         logs: [
-          makeLog('Task received', 'info', `Project repair started for ${request.project_path}`),
+          makeLog('Task received', 'info', `Project repair started for ${targetLabel}`),
           makeLog('Sandbox execution', 'info', `Running command: ${request.command.join(' ')}`),
         ],
       };
@@ -744,11 +883,14 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setMissions((prev) => [initialMission, ...prev]);
       setActiveMissionId(missionId);
       setAgentState('EXECUTING');
-      setAgentReasoning(`Running project "${request.project_path}" in isolated Docker sandbox...`);
-      appendTerminalLog('system', `Running project repair workflow on ${request.project_path}`);
+      setAgentReasoning(`Running project "${targetLabel}" in isolated Docker sandbox...`);
+      appendTerminalLog('system', `Running project repair workflow on ${targetLabel}`);
 
       try {
-        const res = await agentApi.repairProject(apiBaseUrl, request);
+        if (!authToken) {
+          throw new ApiError(401, 'Please sign in first to execute or repair projects.');
+        }
+        const res = await agentApi.repairProject(apiBaseUrl, request, authToken);
         const endedAt = Date.now();
         const awaitingApproval = res.repair_status === 'awaiting_approval' && Boolean(res.proposal_id);
         const isCompleted = res.success && res.repair_status === 'not_needed';
@@ -805,6 +947,9 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         return updatedRun;
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+        }
         const endedAt = Date.now();
         const message = err instanceof Error ? err.message : 'Project repair request failed.';
         updateMission(missionId, (m) => ({
@@ -822,7 +967,16 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return null;
       }
     },
-    [apiBaseUrl, appendTerminalLog, isSleeping, pushToast, setAgentState, updateMission],
+    [
+      apiBaseUrl,
+      appendTerminalLog,
+      authToken,
+      clearAuthSession,
+      isSleeping,
+      pushToast,
+      setAgentState,
+      updateMission,
+    ],
   );
 
   const approveRepair = useCallback(
@@ -831,7 +985,10 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       appendTerminalLog('system', `Approving repair proposal ${proposalId}...`);
 
       try {
-        const res = await agentApi.approveRepairProposal(apiBaseUrl, proposalId);
+        if (!authToken) {
+          throw new ApiError(401, 'Please sign in first to approve repair proposals.');
+        }
+        const res = await agentApi.approveRepairProposal(apiBaseUrl, proposalId, authToken);
         const reexec = res.reexecution;
         if (reexec?.stdout) appendTerminalLog('stdout', reexec.stdout);
         if (reexec?.stderr) appendTerminalLog('stderr', reexec.stderr);
@@ -870,6 +1027,9 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         return res;
       } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+        }
         const message = err instanceof Error ? err.message : 'Approval request failed.';
         setAgentState('ERROR');
         appendTerminalLog('stderr', message);
@@ -877,62 +1037,73 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return null;
       }
     },
-    [apiBaseUrl, appendTerminalLog, pushToast, setAgentState, updateMission],
+    [apiBaseUrl, appendTerminalLog, authToken, clearAuthSession, pushToast, setAgentState, updateMission],
   );
 
-  // Local auth session
-  const login = useCallback(async (email: string, password: string) => {
-    await new Promise((r) => setTimeout(r, 420));
-    const users = readStorage<StoredUserRecord[]>(STORAGE_KEYS.usersDb, []);
-    const cleanEmail = email.trim().toLowerCase();
-    const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
-    if (!found || found.passwordHash !== simpleHash(password)) {
-      return { ok: false, error: 'Invalid email or password.' };
-    }
-    const sessionUser: LabUser = {
-      id: found.id,
-      name: found.name,
-      email: found.email,
-      role: found.role,
-      createdAt: found.createdAt,
-    };
-    setUser(sessionUser);
-    writeStorage(STORAGE_KEYS.user, sessionUser);
-    return { ok: true };
-  }, []);
+  // Backend authentication session
+  const login = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const res = await agentApi.login(apiBaseUrl, {
+          email: email.trim(),
+          password,
+        });
+        const sessionUser = normalizeUser(res.user);
+        setAuthToken(res.access_token);
+        setUser(sessionUser);
+        try {
+          localStorage.setItem(STORAGE_KEYS.authToken, res.access_token);
+        } catch {
+          // Ignore storage errors
+        }
+        writeStorage(STORAGE_KEYS.user, sessionUser);
+        await Promise.all([refreshHistory(res.access_token), refreshProjects(res.access_token)]);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid email or password.',
+        };
+      }
+    },
+    [apiBaseUrl, refreshHistory, refreshProjects],
+  );
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    await new Promise((r) => setTimeout(r, 480));
-    const users = readStorage<StoredUserRecord[]>(STORAGE_KEYS.usersDb, []);
-    const cleanEmail = email.trim().toLowerCase();
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, error: 'An account with this email already exists.' };
-    }
-    const newRecord: StoredUserRecord = {
-      id: `usr-${Date.now()}`,
-      name: name.trim(),
-      email: cleanEmail,
-      role: 'Lab Researcher',
-      createdAt: new Date().toISOString(),
-      passwordHash: simpleHash(password),
-    };
-    writeStorage(STORAGE_KEYS.usersDb, [...users, newRecord]);
-    const sessionUser: LabUser = {
-      id: newRecord.id,
-      name: newRecord.name,
-      email: newRecord.email,
-      role: newRecord.role,
-      createdAt: newRecord.createdAt,
-    };
-    setUser(sessionUser);
-    writeStorage(STORAGE_KEYS.user, sessionUser);
-    return { ok: true };
-  }, []);
+  const register = useCallback(
+    async (name: string, email: string, password: string) => {
+      try {
+        const res = await agentApi.register(apiBaseUrl, {
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+        const sessionUser = normalizeUser(res.user);
+        setAuthToken(res.access_token);
+        setUser(sessionUser);
+        try {
+          localStorage.setItem(STORAGE_KEYS.authToken, res.access_token);
+        } catch {
+          // Ignore storage errors
+        }
+        writeStorage(STORAGE_KEYS.user, sessionUser);
+        await Promise.all([refreshHistory(res.access_token), refreshProjects(res.access_token)]);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Registration failed.',
+        };
+      }
+    },
+    [apiBaseUrl, refreshHistory, refreshProjects],
+  );
 
   const logout = useCallback(() => {
-    setUser(null);
-    localStorage.removeItem(STORAGE_KEYS.user);
-  }, []);
+    if (authToken) {
+      void agentApi.logout(apiBaseUrl, authToken).catch(() => {});
+    }
+    clearAuthSession();
+  }, [apiBaseUrl, authToken, clearAuthSession]);
 
   const activeMission = useMemo(
     () => missions.find((m) => m.id === activeMissionId) ?? missions[0] ?? null,
@@ -964,6 +1135,8 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     startRepairMission,
     approveRepair,
     projects,
+    refreshProjects,
+    uploadProjectToBackend,
     activeProjectId,
     setActiveProjectId,
     activeFileId,
@@ -981,6 +1154,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     agentReasoning,
     lastExecutionMeta,
     user,
+    authToken,
     login,
     register,
     logout,

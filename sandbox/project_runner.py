@@ -1,5 +1,7 @@
 """Execute existing projects inside an isolated Docker sandbox."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 import shutil
 import tempfile
@@ -13,6 +15,8 @@ from docker.errors import DockerException
 import json
 
 import hashlib
+
+from config.settings import get_settings
 
 
 @dataclass
@@ -49,9 +53,16 @@ def create_project_copy(project_path: str) -> Path:
                 f"Symbolic links are not supported: {item}"
             )
 
-    temporary_directory = Path(
-        tempfile.mkdtemp(prefix="agent_project_")
-    )
+    temp_root = get_settings().sandbox_temp_dir
+    if temp_root is not None:
+        temp_root.mkdir(parents=True, exist_ok=True)
+        temporary_directory = Path(
+            tempfile.mkdtemp(prefix="agent_project_", dir=str(temp_root))
+        )
+    else:
+        temporary_directory = Path(
+            tempfile.mkdtemp(prefix="agent_project_")
+        )
 
     project_copy = temporary_directory / source.name
 

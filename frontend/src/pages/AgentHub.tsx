@@ -22,13 +22,6 @@ import { AgentLabScene } from '../components/agent/AgentLabScene';
 import { AgentStatus } from '../components/agent/AgentStatus';
 import { formatTimestamp, isExecutionSuccess } from '../utils/format';
 
-const SUGGESTED_TASKS = [
-  'Build a calculator with add, subtract, multiply, divide and print sample results.',
-  'Create a sorting algorithm (merge sort) in Python and verify it on an unsorted array.',
-  'Debug a Python program that computes Fibonacci numbers and handles n = 0 and negative inputs.',
-  'Generate a file management system simulation using in-memory directories and unit tests.',
-];
-
 export const AgentHub: React.FC = () => {
   const navigate = useNavigate();
   const {
@@ -105,7 +98,7 @@ export const AgentHub: React.FC = () => {
                   rows={3}
                   value={requirement}
                   onChange={(e) => setRequirement(e.target.value)}
-                  placeholder="What would you like your AI agent to build today?"
+                  placeholder="Describe what you want your AI agent to do..."
                   className="lab-input pr-4 py-3.5 text-sm sm:text-base min-h-[96px] bg-[#050811]/90 border-slate-700/90 focus:border-emerald-400"
                 />
               </div>
@@ -118,7 +111,15 @@ export const AgentHub: React.FC = () => {
                     className="lab-btn-primary px-5 py-2.5"
                   >
                     <Rocket className="w-4 h-4" />
-                    <span>{submitting ? 'Executing Mission...' : 'Start Mission'}</span>
+                    <span>{submitting ? 'Running Agent...' : 'Run Agent'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRequirement('')}
+                    disabled={submitting || !requirement}
+                    className="lab-btn-ghost"
+                  >
+                    <span>Clear Input</span>
                   </button>
                   <button
                     type="button"
@@ -139,27 +140,14 @@ export const AgentHub: React.FC = () => {
               </div>
             </form>
 
-            {/* Suggested Tasks */}
-            <div className="space-y-2">
-              <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                Suggested Missions
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SUGGESTED_TASKS.map((task) => {
-                  const label = task.split(' with ')[0].split(' (')[0].split(' that ')[0].split(' using ')[0];
-                  return (
-                    <button
-                      key={task}
-                      type="button"
-                      onClick={() => setRequirement(task)}
-                      className="text-xs px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/80 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200 transition-all"
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+            {activeMission && (
+              <div className="rounded-xl border border-slate-800/90 bg-[#050811]/85 px-3.5 py-2.5 text-xs">
+                <span className="font-mono uppercase text-[10px] text-emerald-400 block">
+                  Submitted Instruction
+                </span>
+                <p className="text-slate-200 mt-0.5 break-words">{activeMission.requirement}</p>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Right: Holographic AI Companion */}

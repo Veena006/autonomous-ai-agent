@@ -34,7 +34,14 @@ function isSafeRelativePath(relPath: string): boolean {
 
 export const ProjectUpload: React.FC = () => {
   const navigate = useNavigate();
-  const { createProject, openFileInWorkspace, pushToast, startRepairMission } = useLab();
+  const {
+    authToken,
+    createProject,
+    openFileInWorkspace,
+    pushToast,
+    startRepairMission,
+    uploadProjectToBackend,
+  } = useLab();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -43,6 +50,7 @@ export const ProjectUpload: React.FC = () => {
   const [serverPath, setServerPath] = useState('');
   const [entryCommand, setEntryCommand] = useState('python main.py');
   const [stagedFiles, setStagedFiles] = useState<LocalProjectFile[]>([]);
+  const [rawFiles, setRawFiles] = useState<File[]>([]);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -117,6 +125,7 @@ export const ProjectUpload: React.FC = () => {
       }
 
       if (accepted.length > 0) {
+        setRawFiles((prev) => [...prev, ...Array.from(files)]);
         setStagedFiles((prev) => [...prev, ...accepted]);
         if (!previewFileId) setPreviewFileId(accepted[0].id);
         if (!projectName && accepted[0]) {
@@ -140,7 +149,7 @@ export const ProjectUpload: React.FC = () => {
     }
   };
 
-  const handleCreateProject = (e: React.FormEvent) => {
+  const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectName.trim() || stagedFiles.length === 0) {
       pushToast({
@@ -151,36 +160,86 @@ export const ProjectUpload: React.FC = () => {
       return;
     }
 
-    const created = createProject({
-      name: projectName.trim(),
-      description: description.trim() || 'Uploaded via AgentLab Project Intake.',
-      serverPath: serverPath.trim() || undefined,
-      entryCommand: entryCommand.trim() || undefined,
-      source: 'upload',
-      files: stagedFiles,
-    });
+    setProcessing(true);
+    try {
+      let created;
+      if (authToken && rawFiles.length > 0) {
+        created = await uploadProjectToBackend({
+          name: projectName.trim(),
+          description: description.trim() || 'Uploaded via AgentLab Project Intake.',
+          entryCommand: entryCommand.trim() || 'python main.py',
+          files: rawFiles,
+        });
+      } else {
+        created = createProject({
+          name: projectName.trim(),
+          description: description.trim() || 'Uploaded via AgentLab Project Intake.',
+          serverPath: serverPath.trim() || undefined,
+          entryCommand: entryCommand.trim() || undefined,
+          source: 'upload',
+          files: stagedFiles,
+        });
+      }
 
-    if (created.files[0]) {
-      openFileInWorkspace(created.id, created.files[0].id);
+      if (created.files[0]) {
+        openFileInWorkspace(created.id, created.files[0].id);
+      }
+      pushToast({
+        type: 'success',
+        title: authToken && rawFiles.length > 0 ? 'Project uploaded to backend' : 'Project created in workspace',
+        description: `${created.name} (${created.files.length} files)`,
+      });
+      navigate('/workspace');
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Project upload failed',
+        description: err instanceof Error ? err.message : 'Unable to upload project.',
+      });
+    } finally {
+      setProcessing(false);
     }
-    pushToast({
-      type: 'success',
-      title: 'Project created in workspace',
-      description: `${created.name} (${created.files.length} files)`,
-    });
-    navigate('/workspace');
   };
 
   const handleRunServerRepair = async () => {
+    const cmd = entryCommand.trim().split(/\s+/).filter(Boolean);
+    if (authToken && rawFiles.length > 0 && !serverPath.trim()) {
+      setProcessing(true);
+      try {
+        const uploaded = await uploadProjectToBackend({
+          name: projectName.trim() || 'uploaded-project',
+          description: description.trim() || 'Uploaded via AgentLab Project Intake.',
+          entryCommand: entryCommand.trim() || 'python main.py',
+          files: rawFiles,
+        });
+        await startRepairMission({
+          project_id: uploaded.backendProjectId || uploaded.id,
+          command: cmd.length ? cmd : ['python', 'main.py'],
+          requirement: description.trim() || `Verify and repair project ${uploaded.name}.`,
+          dependency_approved: false,
+          timeout: 30,
+        });
+        navigate('/missions');
+      } catch (err) {
+        pushToast({
+          type: 'error',
+          title: 'Project upload failed',
+          description: err instanceof Error ? err.message : 'Unable to upload project.',
+        });
+      } finally {
+        setProcessing(false);
+      }
+      return;
+    }
+
     if (!serverPath.trim()) {
       pushToast({
         type: 'warning',
-        title: 'Server path required',
-        description: 'Enter the local/server project path for FastAPI /project/repair.',
+        title: 'Server path or sign-in required',
+        description: 'Sign in to upload files to the backend, or enter a server project path.',
       });
       return;
     }
-    const cmd = entryCommand.trim().split(/\s+/).filter(Boolean);
     await startRepairMission({
       project_path: serverPath.trim(),
       command: cmd.length ? cmd : ['python', 'main.py'],
@@ -216,12 +275,11 @@ export const ProjectUpload: React.FC = () => {
           <p>
             Uploaded code is <strong>never executed in the browser</strong>. Files are validated
             against the 100 KB / extension / path-traversal rules matching{' '}
-            <code className="font-mono text-emerald-300">agent/project_reader.py</code>. Note that{' '}
-            <code className="font-mono text-emerald-300">backend/main.py</code> currently exposes{' '}
-            <code className="font-mono text-emerald-300">POST /project/repair</code> (by server
-            directory path) rather than a multipart{' '}
-            <code className="font-mono text-amber-300">POST /projects/upload</code> endpoint—supply
-            a server path below to trigger Docker sandbox repair directly.
+            <code className="font-mono text-emerald-300">agent/project_reader.py</code>. When signed
+            in, files upload securely to{' '}
+            <code className="font-mono text-emerald-300">POST /projects/upload</code> into your
+            isolated user workspace and run inside the backend Docker sandbox via{' '}
+            <code className="font-mono text-emerald-300">POST /project/repair</code>.
           </p>
         </div>
       </div>
@@ -297,7 +355,7 @@ export const ProjectUpload: React.FC = () => {
                 type="text"
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                placeholder="e.g., calculator-service"
+                placeholder="Enter project name"
                 className="lab-input"
               />
             </div>
@@ -352,9 +410,10 @@ export const ProjectUpload: React.FC = () => {
                 <FolderPlus className="w-4 h-4" />
                 <span>Create in Workspace</span>
               </button>
-              {serverPath.trim() && (
+              {(serverPath.trim() || (authToken && rawFiles.length > 0)) && (
                 <button
                   type="button"
+                  disabled={processing}
                   onClick={() => void handleRunServerRepair()}
                   className="lab-btn-violet"
                 >
@@ -378,6 +437,7 @@ export const ProjectUpload: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setStagedFiles([]);
+                  setRawFiles([]);
                   setPreviewFileId(null);
                 }}
                 className="text-xs font-mono text-rose-300 hover:text-rose-200 inline-flex items-center gap-1"

@@ -1,5 +1,7 @@
 """Analyze execution errors and identify the responsible file."""
 
+from __future__ import annotations
+
 import re
 from pathlib import Path
 
