@@ -29,9 +29,9 @@ class Settings(BaseSettings):
     # SecretStr hides the value in print(), repr() and logs.
     external_llm_api_key: SecretStr = SecretStr("")
     external_llm_model: str = ""
-    external_llm_fallback_models: str = "gemini-3.5-flash,gemini-flash-lite-latest,gemini-flash-latest"
-    external_llm_timeout_seconds: int = Field(default=30, ge=5, le=120)
-    external_llm_max_retries: int = Field(default=2, ge=0, le=5)
+    external_llm_fallback_models: str = "gemini-flash-lite-latest,gemini-3.5-flash"
+    external_llm_timeout_seconds: int = Field(default=45, ge=5, le=120)
+    external_llm_max_retries: int = Field(default=1, ge=0, le=5)
     external_llm_retry_base_delay: float = Field(default=1.0, ge=0.2, le=10.0)
     veena_model_path: str = ""
 

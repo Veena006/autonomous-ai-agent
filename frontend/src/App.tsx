@@ -19,6 +19,9 @@ const ProjectUpload = lazy(() =>
 const ResultsPage = lazy(() =>
   import('./pages/ResultsPage').then((m) => ({ default: m.ResultsPage })),
 );
+const ProjectAnalyzer = lazy(() =>
+  import('./pages/ProjectAnalyzer').then((m) => ({ default: m.ProjectAnalyzer })),
+);
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -55,6 +58,8 @@ export const App: React.FC = () => {
                       <Route path="/missions" element={<MissionControl />} />
                       <Route path="/projects" element={<ProjectsPage />} />
                       <Route path="/upload" element={<ProjectUpload />} />
+                      <Route path="/analyzer" element={<ProjectAnalyzer />} />
+                      <Route path="/analyzer/:projectId" element={<ProjectAnalyzer />} />
                       <Route path="/results" element={<ResultsPage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />

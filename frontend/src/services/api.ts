@@ -5,6 +5,9 @@ import {
   GenerateCodeRequest,
   GenerateCodeResponse,
   HistoryResponse,
+  ProjectAnalysis,
+  ProjectAnalysisResponse,
+  ProjectChatResponse,
   ProjectListResponse,
   ProjectRepairRequest,
   ProjectRepairResponse,
@@ -216,7 +219,7 @@ export const agentApi = {
         method: 'POST',
         body: formData,
       },
-      60_000,
+      120_000,
       token,
     );
   },
@@ -225,6 +228,54 @@ export const agentApi = {
     return requestJson<{ ok: boolean }>(
       baseUrl,
       `/projects/${encodeURIComponent(projectId)}`,
+      { method: 'DELETE' },
+      10_000,
+      token,
+    );
+  },
+
+  getProjectAnalysis(baseUrl: string, projectId: string, token: string) {
+    return requestJson<ProjectAnalysisResponse>(
+      baseUrl,
+      `/projects/${encodeURIComponent(projectId)}/analysis`,
+      { method: 'GET' },
+      60_000,
+      token,
+    );
+  },
+
+  analyzeProject(baseUrl: string, projectId: string, token: string) {
+    return requestJson<{ project_id: string; analysis: ProjectAnalysis }>(
+      baseUrl,
+      `/projects/${encodeURIComponent(projectId)}/analyze`,
+      { method: 'POST' },
+      120_000,
+      token,
+    );
+  },
+
+  chatWithProject(
+    baseUrl: string,
+    projectId: string,
+    payload: { question: string; selected_file?: string | null },
+    token: string,
+  ) {
+    return requestJson<ProjectChatResponse>(
+      baseUrl,
+      `/projects/${encodeURIComponent(projectId)}/chat`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      90_000,
+      token,
+    );
+  },
+
+  clearProjectChat(baseUrl: string, projectId: string, token: string) {
+    return requestJson<{ ok: boolean }>(
+      baseUrl,
+      `/projects/${encodeURIComponent(projectId)}/chat`,
       { method: 'DELETE' },
       10_000,
       token,

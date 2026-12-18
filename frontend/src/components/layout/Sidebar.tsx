@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  FileSearch,
   FolderGit2,
   LayoutDashboard,
   LogIn,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { to: '/missions', label: 'Mission Control', icon: Activity },
   { to: '/projects', label: 'Projects', icon: FolderGit2 },
   { to: '/upload', label: 'Upload Project', icon: UploadCloud },
+  { to: '/analyzer', label: 'Project Analyzer', icon: FileSearch },
   { to: '/results', label: 'Results', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];

@@ -10,6 +10,10 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, sta
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+from agent.comprehensive_analyzer import (
+    analyze_uploaded_project,
+    answer_project_question,
+)
 from agent.executor import generate_and_execute
 from agent.project_execution_workflow import run_project_workflow
 from agent.repair_workflow import (
@@ -31,6 +35,13 @@ from backend.project_storage import (
 from config.settings import get_settings
 from database.db import get_database_connection, initialize_database
 from database.history import get_execution_history
+from database.projects import (
+    add_project_chat_message,
+    clear_project_chat_messages,
+    get_user_project,
+    list_project_chat_messages,
+    save_project_analysis,
+)
 from database.users import (
     create_session,
     create_user,
@@ -172,6 +183,19 @@ class ProjectExecuteRequest(BaseModel):
     timeout: int = Field(default=30, ge=1, le=60)
 
 
+class ProjectChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+    selected_file: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def _validate_question(cls, value: str) -> str:
+        clean = value.strip()
+        if not clean:
+            raise ValueError("Please enter a non-empty question.")
+        return clean
+
+
 @app.get("/")
 def home():
     return {
@@ -254,6 +278,142 @@ def login_user(payload: LoginRequest):
 @app.post("/auth/logout")
 def logout_user(token: str = Depends(get_bearer_token)):
     revoke_session(token)
+    return {"ok": True}
+
+
+@app.get("/projects/{project_id}/analysis")
+def get_project_analysis(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    analysis = project.get("analysis")
+    if analysis is None:
+        try:
+            project_dir = resolve_user_project_directory(
+                user_id=current_user["id"],
+                project_id=project_id,
+            )
+            analysis = analyze_uploaded_project(
+                project_dir=project_dir,
+                project_name=project["name"],
+                entry_command=project.get("entry_command", ""),
+                allow_fallback=True,
+            )
+            save_project_analysis(project_id, current_user["id"], analysis)
+        except Exception as exc:
+            logger.exception("On-demand project analysis failed.")
+            raise HTTPException(status_code=500, detail="Failed to analyze project.") from exc
+
+    chat = list_project_chat_messages(project_id, current_user["id"])
+    return {
+        "project_id": project_id,
+        "analysis": analysis,
+        "chat": chat,
+    }
+
+
+@app.post("/projects/{project_id}/analyze")
+def run_project_analysis(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    try:
+        project_dir = resolve_user_project_directory(
+            user_id=current_user["id"],
+            project_id=project_id,
+        )
+        analysis = analyze_uploaded_project(
+            project_dir=project_dir,
+            project_name=project["name"],
+            entry_command=project.get("entry_command", ""),
+            allow_fallback=False,
+        )
+        save_project_analysis(project_id, current_user["id"], analysis)
+        return {
+            "project_id": project_id,
+            "analysis": analysis,
+        }
+    except LLMServiceError as exc:
+        logger.warning("LLM service error during project analysis (status %s): %s", exc.status_code, str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("AI project analysis failed for project %s.", project_id)
+        raise HTTPException(status_code=500, detail="AI project analysis failed.") from exc
+
+
+@app.post("/projects/{project_id}/chat")
+def chat_with_project(
+    project_id: str,
+    request: ProjectChatRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    try:
+        project_dir = resolve_user_project_directory(
+            user_id=current_user["id"],
+            project_id=project_id,
+        )
+        history = list_project_chat_messages(project_id, current_user["id"])
+        answer = answer_project_question(
+            project_dir=project_dir,
+            project_name=project["name"],
+            question=request.question,
+            stored_analysis=project.get("analysis"),
+            selected_file=request.selected_file,
+            chat_history=history,
+        )
+        add_project_chat_message(
+            project_id=project_id,
+            user_id=current_user["id"],
+            role="user",
+            content=request.question,
+            selected_file=request.selected_file,
+        )
+        assistant_msg = add_project_chat_message(
+            project_id=project_id,
+            user_id=current_user["id"],
+            role="assistant",
+            content=answer,
+            selected_file=request.selected_file,
+        )
+        updated_chat = list_project_chat_messages(project_id, current_user["id"])
+        return {
+            "answer": answer,
+            "message": assistant_msg,
+            "chat": updated_chat,
+        }
+    except LLMServiceError as exc:
+        logger.warning("LLM service error during project chat (status %s): %s", exc.status_code, str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Project chat failed for project %s.", project_id)
+        raise HTTPException(status_code=500, detail="Project chat request failed.") from exc
+
+
+@app.delete("/projects/{project_id}/chat")
+def clear_project_chat(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+    clear_project_chat_messages(project_id, current_user["id"])
     return {"ok": True}
 
 
@@ -369,6 +529,142 @@ def delete_project_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found.",
         )
+    return {"ok": True}
+
+
+@app.get("/projects/{project_id}/analysis")
+def get_project_analysis(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    analysis = project.get("analysis")
+    if analysis is None:
+        try:
+            project_dir = resolve_user_project_directory(
+                user_id=current_user["id"],
+                project_id=project_id,
+            )
+            analysis = analyze_uploaded_project(
+                project_dir=project_dir,
+                project_name=project["name"],
+                entry_command=project.get("entry_command", ""),
+                allow_fallback=True,
+            )
+            save_project_analysis(project_id, current_user["id"], analysis)
+        except Exception as exc:
+            logger.exception("On-demand project analysis failed.")
+            raise HTTPException(status_code=500, detail="Failed to analyze project.") from exc
+
+    chat = list_project_chat_messages(project_id, current_user["id"])
+    return {
+        "project_id": project_id,
+        "analysis": analysis,
+        "chat": chat,
+    }
+
+
+@app.post("/projects/{project_id}/analyze")
+def run_project_analysis(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    try:
+        project_dir = resolve_user_project_directory(
+            user_id=current_user["id"],
+            project_id=project_id,
+        )
+        analysis = analyze_uploaded_project(
+            project_dir=project_dir,
+            project_name=project["name"],
+            entry_command=project.get("entry_command", ""),
+            allow_fallback=False,
+        )
+        save_project_analysis(project_id, current_user["id"], analysis)
+        return {
+            "project_id": project_id,
+            "analysis": analysis,
+        }
+    except LLMServiceError as exc:
+        logger.warning("LLM service error during project analysis (status %s): %s", exc.status_code, str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("AI project analysis failed for project %s.", project_id)
+        raise HTTPException(status_code=500, detail="AI project analysis failed.") from exc
+
+
+@app.post("/projects/{project_id}/chat")
+def chat_with_project(
+    project_id: str,
+    request: ProjectChatRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    try:
+        project_dir = resolve_user_project_directory(
+            user_id=current_user["id"],
+            project_id=project_id,
+        )
+        history = list_project_chat_messages(project_id, current_user["id"])
+        answer = answer_project_question(
+            project_dir=project_dir,
+            project_name=project["name"],
+            question=request.question,
+            stored_analysis=project.get("analysis"),
+            selected_file=request.selected_file,
+            chat_history=history,
+        )
+        add_project_chat_message(
+            project_id=project_id,
+            user_id=current_user["id"],
+            role="user",
+            content=request.question,
+            selected_file=request.selected_file,
+        )
+        assistant_msg = add_project_chat_message(
+            project_id=project_id,
+            user_id=current_user["id"],
+            role="assistant",
+            content=answer,
+            selected_file=request.selected_file,
+        )
+        updated_chat = list_project_chat_messages(project_id, current_user["id"])
+        return {
+            "answer": answer,
+            "message": assistant_msg,
+            "chat": updated_chat,
+        }
+    except LLMServiceError as exc:
+        logger.warning("LLM service error during project chat (status %s): %s", exc.status_code, str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Project chat failed for project %s.", project_id)
+        raise HTTPException(status_code=500, detail="Project chat request failed.") from exc
+
+
+@app.delete("/projects/{project_id}/chat")
+def clear_project_chat(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    project = get_user_project(project_id, current_user["id"])
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+    clear_project_chat_messages(project_id, current_user["id"])
     return {"ok": True}
 
 

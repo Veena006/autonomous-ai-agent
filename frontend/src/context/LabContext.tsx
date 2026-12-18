@@ -18,6 +18,9 @@ import {
   LocalProjectFile,
   MissionLogEntry,
   MissionRun,
+  ProjectAnalysis,
+  ProjectAnalysisResponse,
+  ProjectChatResponse,
   ProjectRepairRequest,
   ProjectRepairResponse,
   ToastNotification,
@@ -112,6 +115,14 @@ interface LabContextValue {
     entryCommand: string;
     files: File[];
   }) => Promise<LocalProject>;
+  getProjectAnalysis: (projectId: string) => Promise<ProjectAnalysisResponse>;
+  reanalyzeProject: (projectId: string) => Promise<ProjectAnalysis>;
+  chatWithProject: (
+    projectId: string,
+    question: string,
+    selectedFile?: string | null,
+  ) => Promise<ProjectChatResponse>;
+  clearProjectChat: (projectId: string) => Promise<void>;
   activeProjectId: string;
   setActiveProjectId: (id: string) => void;
   activeFileId: string | null;
@@ -358,6 +369,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           entryCommand: p.entry_command,
           createdAt: p.created_at,
           source: 'upload',
+          analysis: p.analysis ?? null,
           files: p.files.map((f, idx) => ({
             id: `${p.id}-${idx}-${f.path}`,
             path: f.path,
@@ -528,7 +540,9 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       formData.append('description', params.description.trim());
       formData.append('entry_command', params.entryCommand.trim() || 'python main.py');
       for (const file of params.files) {
-        formData.append('files', file, file.name);
+        const relPath =
+          (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+        formData.append('files', file, relPath);
       }
 
       const uploaded = await agentApi.uploadProject(apiBaseUrl, formData, authToken);
@@ -540,6 +554,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         entryCommand: uploaded.entry_command,
         createdAt: uploaded.created_at,
         source: 'upload',
+        analysis: uploaded.analysis ?? null,
         files: uploaded.files.map((f, idx) => ({
           id: `${uploaded.id}-${idx}-${f.path}`,
           path: f.path,
@@ -560,6 +575,61 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
       return created;
+    },
+    [apiBaseUrl, authToken],
+  );
+
+  const getProjectAnalysis = useCallback(
+    async (projectId: string): Promise<ProjectAnalysisResponse> => {
+      if (!authToken) {
+        throw new ApiError(401, 'Please sign in to view project analysis.');
+      }
+      const res = await agentApi.getProjectAnalysis(apiBaseUrl, projectId, authToken);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? { ...p, analysis: res.analysis } : p)),
+      );
+      return res;
+    },
+    [apiBaseUrl, authToken],
+  );
+
+  const reanalyzeProject = useCallback(
+    async (projectId: string): Promise<ProjectAnalysis> => {
+      if (!authToken) {
+        throw new ApiError(401, 'Please sign in to analyze projects.');
+      }
+      const res = await agentApi.analyzeProject(apiBaseUrl, projectId, authToken);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? { ...p, analysis: res.analysis } : p)),
+      );
+      return res.analysis;
+    },
+    [apiBaseUrl, authToken],
+  );
+
+  const chatWithProject = useCallback(
+    async (
+      projectId: string,
+      question: string,
+      selectedFile?: string | null,
+    ): Promise<ProjectChatResponse> => {
+      if (!authToken) {
+        throw new ApiError(401, 'Please sign in to chat about this project.');
+      }
+      return agentApi.chatWithProject(
+        apiBaseUrl,
+        projectId,
+        { question, selected_file: selectedFile || null },
+        authToken,
+      );
+    },
+    [apiBaseUrl, authToken],
+  );
+
+  const clearProjectChat = useCallback(
+    async (projectId: string): Promise<void> => {
+      if (!authToken) return;
+      await agentApi.clearProjectChat(apiBaseUrl, projectId, authToken);
     },
     [apiBaseUrl, authToken],
   );
@@ -1137,6 +1207,10 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     projects,
     refreshProjects,
     uploadProjectToBackend,
+    getProjectAnalysis,
+    reanalyzeProject,
+    chatWithProject,
+    clearProjectChat,
     activeProjectId,
     setActiveProjectId,
     activeFileId,

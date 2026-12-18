@@ -177,6 +177,96 @@ export interface LocalProjectFile {
   updatedAt: string;
 }
 
+export interface ProjectLanguageStat {
+  language: string;
+  files: string[];
+  line_count: number;
+}
+
+export interface ProjectFileExplanation {
+  path: string;
+  file_type: string;
+  language: string;
+  purpose: string;
+  main_symbols: string[];
+  responsibilities: string;
+}
+
+export interface ProjectDependencyItem {
+  name: string;
+  source_file: string;
+  purpose: string;
+}
+
+export interface ProjectAnalysis {
+  analysis_mode: 'gemini' | 'static_fallback' | string;
+  analysis_warning?: string | null;
+  overview: {
+    project_name: string;
+    purpose: string;
+    problem_statement: string;
+    main_objectives: string[];
+    target_users: string[];
+    important_features: string[];
+  };
+  languages: ProjectLanguageStat[];
+  tech_stack: {
+    frameworks: string[];
+    libraries: string[];
+    databases: string[];
+    apis: string[];
+    tools: string[];
+  };
+  file_explanations: ProjectFileExplanation[];
+  architecture: {
+    overview: string;
+    main_components: string[];
+    backend_structure: string;
+    frontend_structure: string;
+    database_connections: string;
+    api_communication: string;
+    module_relationships: string[];
+  };
+  execution_workflow: {
+    entry_point: string;
+    steps: string[];
+    run_commands: string[];
+  };
+  dependencies: ProjectDependencyItem[];
+  quality_analysis: {
+    confirmed_errors: string[];
+    potential_issues: string[];
+    security_concerns: string[];
+    performance_improvements: string[];
+  };
+  stats?: {
+    total_files: number;
+    files_analyzed_by_ai: number;
+    code_executed: boolean;
+  };
+}
+
+export interface ProjectChatMessage {
+  id: number;
+  project_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  selected_file?: string | null;
+  created_at: string;
+}
+
+export interface ProjectAnalysisResponse {
+  project_id: string;
+  analysis: ProjectAnalysis;
+  chat: ProjectChatMessage[];
+}
+
+export interface ProjectChatResponse {
+  answer: string;
+  message: ProjectChatMessage;
+  chat: ProjectChatMessage[];
+}
+
 export interface LocalProject {
   id: string;
   backendProjectId?: string;
@@ -187,6 +277,7 @@ export interface LocalProject {
   createdAt: string;
   source: 'upload' | 'generated' | 'starter';
   files: LocalProjectFile[];
+  analysis?: ProjectAnalysis | null;
 }
 
 export interface LabUser {
@@ -225,6 +316,7 @@ export interface UploadedProjectResponse {
   entry_command: string;
   created_at: string;
   files: UploadedProjectFilePayload[];
+  analysis?: ProjectAnalysis | null;
   warnings?: string[];
 }
 

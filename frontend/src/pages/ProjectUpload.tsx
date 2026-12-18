@@ -16,11 +16,68 @@ import { LocalProjectFile } from '../types/agent';
 import { detectLanguageFromFilename, formatBytes } from '../utils/format';
 import { CodeViewer } from '../components/editor/CodeViewer';
 
-const MAX_FILE_BYTES = 100_000; // Matches backend agent/project_reader.py MAX_FILE_SIZE
-const ALLOWED_EXTENSIONS = ['.py', '.txt', '.json', '.md', '.toml', '.yaml', '.yml', '.cfg', '.ini'];
+const MAX_FILE_BYTES = 100_000;
+const ALLOWED_EXTENSIONS = [
+  '.py',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.jsx',
+  '.ts',
+  '.tsx',
+  '.html',
+  '.htm',
+  '.css',
+  '.scss',
+  '.java',
+  '.c',
+  '.h',
+  '.cpp',
+  '.cc',
+  '.cxx',
+  '.hpp',
+  '.go',
+  '.rs',
+  '.sql',
+  '.sh',
+  '.txt',
+  '.json',
+  '.md',
+  '.toml',
+  '.yaml',
+  '.yml',
+  '.cfg',
+  '.ini',
+  '.xml',
+  '.gradle',
+  '.mod',
+  '.sum',
+  '.example',
+];
+const ALLOWED_BASENAMES = new Set(['dockerfile', 'makefile']);
+const IGNORED_PATH_PARTS = new Set([
+  '..',
+  '.git',
+  '__pycache__',
+  'node_modules',
+  '.venv',
+  'venv',
+  '.pytest_cache',
+  '.mypy_cache',
+  'dist',
+  'build',
+  '.next',
+  '.nuxt',
+  'target',
+  'coverage',
+]);
+const SECRET_FILENAMES = new Set(['.env', 'credentials.json', 'service-account.json']);
+const SECRET_SUFFIXES = ['.pem', '.key', '.p12', '.pfx', '.secret'];
 
 function isAllowedExtension(filename: string): boolean {
   const lower = filename.toLowerCase();
+  const base = lower.split('/').pop() || lower;
+  if (ALLOWED_BASENAMES.has(base)) return true;
   return ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
@@ -28,8 +85,14 @@ function isSafeRelativePath(relPath: string): boolean {
   if (!relPath || relPath.startsWith('/') || relPath.startsWith('\\') || relPath.includes(':')) {
     return false;
   }
-  const parts = relPath.split(/[\\/]/);
-  return !parts.some((p) => p === '..' || p === '.git' || p === '__pycache__' || p === 'node_modules');
+  const parts = relPath.split(/[\\/]/).filter(Boolean);
+  if (parts.length === 0) return false;
+  if (parts.some((p) => IGNORED_PATH_PARTS.has(p))) return false;
+  const base = parts[parts.length - 1].toLowerCase();
+  if (SECRET_FILENAMES.has(base) || (base.startsWith('.env.') && base !== '.env.example')) {
+    return false;
+  }
+  return !SECRET_SUFFIXES.some((s) => base.endsWith(s));
 }
 
 export const ProjectUpload: React.FC = () => {
@@ -44,6 +107,7 @@ export const ProjectUpload: React.FC = () => {
   } = useLab();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [description, setDescription] = useState('');
@@ -61,9 +125,15 @@ export const ProjectUpload: React.FC = () => {
     setProcessing(true);
     const warnings: string[] = [];
     const accepted: LocalProjectFile[] = [];
+    const acceptedRawFiles: File[] = [];
 
     try {
       for (const file of Array.from(files)) {
+        const relPath =
+          ((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name).replace(
+            /\\/g,
+            '/',
+          );
         const lower = file.name.toLowerCase();
 
         if (lower.endsWith('.zip')) {
@@ -71,10 +141,11 @@ export const ProjectUpload: React.FC = () => {
             setProjectName(file.name.replace(/\.zip$/i, ''));
           }
           const zip = await JSZip.loadAsync(file);
+          let zipAcceptedAny = false;
           for (const [entryPath, zipEntry] of Object.entries(zip.files)) {
             if (zipEntry.dir) continue;
             if (!isSafeRelativePath(entryPath)) {
-              warnings.push(`Rejected unsafe path in archive: ${entryPath}`);
+              warnings.push(`Rejected unsafe or ignored path in archive: ${entryPath}`);
               continue;
             }
             if (!isAllowedExtension(entryPath)) {
@@ -88,6 +159,7 @@ export const ProjectUpload: React.FC = () => {
               continue;
             }
             const name = entryPath.split('/').pop() || entryPath;
+            zipAcceptedAny = true;
             accepted.push({
               id: `up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               path: entryPath,
@@ -98,38 +170,44 @@ export const ProjectUpload: React.FC = () => {
               updatedAt: new Date().toISOString(),
             });
           }
+          if (zipAcceptedAny) acceptedRawFiles.push(file);
         } else {
-          if (!isSafeRelativePath(file.name)) {
-            warnings.push(`Rejected unsafe filename: ${file.name}`);
+          if (!isSafeRelativePath(relPath)) {
+            warnings.push(`Skipped ignored or secret path: ${relPath}`);
             continue;
           }
-          if (!isAllowedExtension(file.name)) {
-            warnings.push(`Skipped unsupported file: ${file.name}`);
+          if (!isAllowedExtension(relPath)) {
+            warnings.push(`Skipped unsupported file: ${relPath}`);
             continue;
           }
           if (file.size > MAX_FILE_BYTES) {
-            warnings.push(`Rejected ${file.name} (exceeds 100 KB limit).`);
+            warnings.push(`Rejected ${relPath} (exceeds 100 KB limit).`);
             continue;
           }
           const content = await file.text();
+          acceptedRawFiles.push(file);
+          const name = relPath.split('/').pop() || relPath;
           accepted.push({
             id: `up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            path: file.name,
-            name: file.name,
+            path: relPath,
+            name,
             content,
             sizeBytes: file.size,
-            language: detectLanguageFromFilename(file.name),
+            language: detectLanguageFromFilename(name),
             updatedAt: new Date().toISOString(),
           });
         }
       }
 
       if (accepted.length > 0) {
-        setRawFiles((prev) => [...prev, ...Array.from(files)]);
+        setRawFiles((prev) => [...prev, ...acceptedRawFiles]);
         setStagedFiles((prev) => [...prev, ...accepted]);
         if (!previewFileId) setPreviewFileId(accepted[0].id);
         if (!projectName && accepted[0]) {
-          setProjectName(`project-${accepted[0].name.replace(/\.[^.]+$/, '')}`);
+          const rootFolder = accepted[0].path.includes('/')
+            ? accepted[0].path.split('/')[0]
+            : accepted[0].name.replace(/\.[^.]+$/, '');
+          setProjectName(rootFolder || 'uploaded-project');
         }
         pushToast({
           type: 'success',
@@ -186,10 +264,10 @@ export const ProjectUpload: React.FC = () => {
       }
       pushToast({
         type: 'success',
-        title: authToken && rawFiles.length > 0 ? 'Project uploaded to backend' : 'Project created in workspace',
+        title: authToken && rawFiles.length > 0 ? 'Project uploaded & analyzed' : 'Project created in workspace',
         description: `${created.name} (${created.files.length} files)`,
       });
-      navigate('/workspace');
+      navigate(authToken && created.backendProjectId ? `/analyzer/${created.id}` : '/workspace');
     } catch (err) {
       pushToast({
         type: 'error',
@@ -311,7 +389,17 @@ export const ProjectUpload: React.FC = () => {
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".py,.txt,.json,.md,.toml,.yaml,.yml,.zip"
+              accept=".py,.js,.jsx,.ts,.tsx,.html,.css,.java,.c,.cpp,.go,.rs,.sql,.txt,.json,.md,.toml,.yaml,.yml,.xml,.gradle,.zip"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) void processFileList(e.target.files);
+              }}
+            />
+            <input
+              ref={folderInputRef}
+              type="file"
+              multiple
+              {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
               className="hidden"
               onChange={(e) => {
                 if (e.target.files?.length) void processFileList(e.target.files);
@@ -322,14 +410,33 @@ export const ProjectUpload: React.FC = () => {
               <UploadCloud className="w-6 h-6 text-emerald-400" />
             </div>
             <h2 className="font-display text-base font-semibold text-white">
-              {processing ? 'Validating files...' : 'Drop Python files or project .ZIP here'}
+              {processing ? 'Validating & analyzing files...' : 'Drop project files or a .ZIP archive here'}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Supports .py, .txt, .json, .md, .toml, .yaml, and .zip (100 KB max per file)
+              Supports multi-language source folders, .ZIP archives, and config manifests (100 KB max/file)
             </p>
-            <button type="button" className="mt-4 lab-btn-ghost text-xs">
-              Browse Files
-            </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  fileInputRef.current?.click();
+                }}
+                className="lab-btn-ghost text-xs"
+              >
+                Browse Files / ZIP
+              </button>
+              <button
+                type="button"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  folderInputRef.current?.click();
+                }}
+                className="lab-btn-ghost text-xs"
+              >
+                Select Project Folder
+              </button>
+            </div>
           </div>
 
           {validationWarnings.length > 0 && (
@@ -408,7 +515,7 @@ export const ProjectUpload: React.FC = () => {
                 className="lab-btn-primary flex-1"
               >
                 <FolderPlus className="w-4 h-4" />
-                <span>Create in Workspace</span>
+                <span>{authToken ? 'Upload & Analyze Project' : 'Create in Workspace'}</span>
               </button>
               {(serverPath.trim() || (authToken && rawFiles.length > 0)) && (
                 <button

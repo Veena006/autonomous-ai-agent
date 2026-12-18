@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileCode2,
+  FileSearch,
   FolderGit2,
   Plus,
   Search,
@@ -116,6 +117,16 @@ export const ProjectsPage: React.FC = () => {
               >
                 Open in Workspace
               </button>
+              {proj.backendProjectId && (
+                <button
+                  onClick={() => navigate(`/analyzer/${proj.id}`)}
+                  className="lab-btn-violet py-2 px-3 text-xs"
+                  title="Open AI Project Analyzer"
+                >
+                  <FileSearch className="w-3.5 h-3.5" />
+                  <span>Analyze</span>
+                </button>
+              )}
               {(proj.backendProjectId || proj.serverPath) && (
                 <button
                   onClick={async () => {

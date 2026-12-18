@@ -10,6 +10,7 @@ import zipfile
 
 from fastapi import UploadFile
 
+from agent.comprehensive_analyzer import analyze_uploaded_project
 from config.settings import get_settings
 from database.projects import (
     create_project_record,
@@ -19,10 +20,31 @@ from database.projects import (
 )
 
 MAX_FILE_BYTES = 100_000
-MAX_PROJECT_BYTES = 2_000_000
-MAX_PROJECT_FILES = 100
+MAX_PROJECT_BYTES = 5_000_000
+MAX_PROJECT_FILES = 150
 ALLOWED_EXTENSIONS = {
     ".py",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".html",
+    ".htm",
+    ".css",
+    ".scss",
+    ".java",
+    ".c",
+    ".h",
+    ".cpp",
+    ".cc",
+    ".cxx",
+    ".hpp",
+    ".go",
+    ".rs",
+    ".sql",
+    ".sh",
     ".txt",
     ".json",
     ".md",
@@ -31,6 +53,15 @@ ALLOWED_EXTENSIONS = {
     ".yml",
     ".cfg",
     ".ini",
+    ".xml",
+    ".gradle",
+    ".mod",
+    ".sum",
+    ".example",
+}
+ALLOWED_EXACT_FILENAMES = {
+    "dockerfile",
+    "makefile",
 }
 FORBIDDEN_PATH_PARTS = {
     ".git",
@@ -39,7 +70,14 @@ FORBIDDEN_PATH_PARTS = {
     ".venv",
     "venv",
     ".pytest_cache",
+    ".mypy_cache",
     ".agent_backups",
+    "dist",
+    "build",
+    ".next",
+    ".nuxt",
+    "target",
+    "coverage",
 }
 FORBIDDEN_FILENAMES = {
     ".env",
@@ -70,7 +108,9 @@ def _normalize_relative_path(raw_path: str) -> PurePosixPath | None:
         return None
 
     filename = parts[-1].lower()
-    if filename in FORBIDDEN_FILENAMES or filename.startswith(".env."):
+    if filename in FORBIDDEN_FILENAMES or (
+        filename.startswith(".env.") and filename != ".env.example"
+    ):
         return None
     if filename.endswith(FORBIDDEN_SECRET_SUFFIXES):
         return None
@@ -79,7 +119,10 @@ def _normalize_relative_path(raw_path: str) -> PurePosixPath | None:
 
 
 def _is_allowed_extension(path: PurePosixPath) -> bool:
-    return path.suffix.lower() in ALLOWED_EXTENSIONS
+    return (
+        path.suffix.lower() in ALLOWED_EXTENSIONS
+        or path.name.lower() in ALLOWED_EXACT_FILENAMES
+    )
 
 
 async def store_uploaded_project(
@@ -117,7 +160,7 @@ async def store_uploaded_project(
 
         content_bytes = await upload.read(MAX_PROJECT_BYTES + 1)
         if len(content_bytes) > MAX_PROJECT_BYTES:
-            raise ValueError("Uploaded file or archive exceeds the 2 MB project limit.")
+            raise ValueError("Uploaded file or archive exceeds the 5 MB project limit.")
 
         if raw_filename.lower().endswith(".zip"):
             try:
@@ -160,7 +203,7 @@ async def store_uploaded_project(
 
                     total_bytes += len(file_bytes)
                     if total_bytes > MAX_PROJECT_BYTES:
-                        raise ValueError("Total project size exceeds the 2 MB limit.")
+                        raise ValueError("Total project size exceeds the 5 MB limit.")
                     if len(staged_files) >= MAX_PROJECT_FILES:
                         raise ValueError(f"Project exceeds the maximum of {MAX_PROJECT_FILES} files.")
 
@@ -184,7 +227,7 @@ async def store_uploaded_project(
 
             total_bytes += len(content_bytes)
             if total_bytes > MAX_PROJECT_BYTES:
-                raise ValueError("Total project size exceeds the 2 MB limit.")
+                raise ValueError("Total project size exceeds the 5 MB limit.")
             if len(staged_files) >= MAX_PROJECT_FILES:
                 raise ValueError(f"Project exceeds the maximum of {MAX_PROJECT_FILES} files.")
 
@@ -213,6 +256,13 @@ async def store_uploaded_project(
                 }
             )
 
+        analysis = analyze_uploaded_project(
+            project_dir=project_dir,
+            project_name=clean_name,
+            entry_command=entry_command.strip(),
+            allow_fallback=True,
+        )
+
         storage_rel_path = f"{user_id}/{project_id}"
         record = create_project_record(
             project_id=project_id,
@@ -229,6 +279,7 @@ async def store_uploaded_project(
                 }
                 for item in file_records
             ],
+            analysis=analysis,
         )
         record["files"] = file_records
         record["warnings"] = warnings
@@ -278,6 +329,7 @@ def get_user_projects_with_files(user_id: str) -> list[dict]:
                 "entry_command": rec["entry_command"],
                 "created_at": rec["created_at"],
                 "files": files_out,
+                "analysis": rec.get("analysis"),
             }
         )
     return results

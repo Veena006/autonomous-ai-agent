@@ -121,9 +121,11 @@ class GeminiProvider(BaseLLM):
         """Generate text with exponential backoff retries and verified fallback models."""
 
         last_error: Exception | None = None
+        deadline = time.monotonic() + max(self.timeout_seconds * 2, 75)
 
         for model_index, model_name in enumerate(self.models):
-            for attempt in range(self.max_retries + 1):
+            model_retries = self.max_retries if model_index == 0 else min(1, self.max_retries)
+            for attempt in range(model_retries + 1):
                 try:
                     return self._call_model(model_name, prompt)
                 except genai_errors.APIError as exc:
@@ -133,16 +135,19 @@ class GeminiProvider(BaseLLM):
                         "Gemini API error on model=%s attempt=%d/%d status=%s",
                         model_name,
                         attempt + 1,
-                        self.max_retries + 1,
+                        model_retries + 1,
                         code,
                     )
-                    if code in TRANSIENT_HTTP_CODES and attempt < self.max_retries:
+                    if code in (401, 403):
+                        raise self._friendly_error(exc) from exc
+                    if (
+                        code in TRANSIENT_HTTP_CODES
+                        and attempt < model_retries
+                        and time.monotonic() < deadline
+                    ):
                         delay = self.base_delay * (2 ** attempt) + random.uniform(0.0, 0.4)
                         time.sleep(delay)
                         continue
-                    # Non-transient (e.g. 404 model unavailable) or retries exhausted: try fallback model if not auth error
-                    if code in (401, 403):
-                        raise self._friendly_error(exc) from exc
                     break
                 except (httpx.TimeoutException, httpx.NetworkError, TimeoutError, ConnectionError) as exc:
                     last_error = exc
@@ -150,10 +155,10 @@ class GeminiProvider(BaseLLM):
                         "Gemini network/timeout on model=%s attempt=%d/%d (%s)",
                         model_name,
                         attempt + 1,
-                        self.max_retries + 1,
+                        model_retries + 1,
                         type(exc).__name__,
                     )
-                    if attempt < self.max_retries:
+                    if attempt < model_retries and time.monotonic() < deadline:
                         delay = self.base_delay * (2 ** attempt) + random.uniform(0.0, 0.4)
                         time.sleep(delay)
                         continue
@@ -161,6 +166,9 @@ class GeminiProvider(BaseLLM):
                 except LLMServiceError as exc:
                     last_error = exc
                     break
+
+            if time.monotonic() >= deadline:
+                break
 
             if model_index + 1 < len(self.models):
                 logger.info(

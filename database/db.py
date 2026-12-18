@@ -74,6 +74,36 @@ def initialize_database():
                 entry_command TEXT NOT NULL DEFAULT 'python main.py',
                 storage_rel_path TEXT NOT NULL,
                 files_json TEXT NOT NULL,
+                analysis_json TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+        proj_columns = [
+            col["name"]
+            for col in connection.execute("PRAGMA table_info(projects)").fetchall()
+        ]
+        if "analysis_json" not in proj_columns:
+            connection.execute("ALTER TABLE projects ADD COLUMN analysis_json TEXT")
+
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_projects_user_id
+            ON projects(user_id)
+            """
+        )
+
+        # Interactive AI project chat history.
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS project_chats (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+                content TEXT NOT NULL,
+                selected_file TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -81,8 +111,8 @@ def initialize_database():
 
         connection.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_projects_user_id
-            ON projects(user_id)
+            CREATE INDEX IF NOT EXISTS idx_project_chats_project_user
+            ON project_chats(project_id, user_id, id)
             """
         )
 
