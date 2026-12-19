@@ -1,6 +1,6 @@
 # Production Deployment Guide (Vercel Frontend + Docker VPS Backend)
 
-This project requires a **Docker-capable VPS** for the FastAPI backend because generated code and uploaded Python projects execute inside isolated Docker containers (`agent-sandbox:latest`). Serverless platforms (like Vercel Serverless Functions or Render Free Web Services without Docker socket access) cannot run the Docker sandbox.
+For Render with E2B see [the Render guide](RENDER.md). The default Docker configuration requires a **Docker-capable VPS** for the FastAPI backend because generated code and uploaded Python projects execute inside isolated Docker containers (`agent-sandbox:latest`). Serverless platforms (like Vercel Serverless Functions or Render Free Web Services without Docker socket access) cannot run the Docker sandbox.
 
 ## Architecture
 

@@ -14,6 +14,7 @@ from agent.comprehensive_analyzer import (
     analyze_uploaded_project,
     answer_project_question,
 )
+from sandbox.cloud import CloudError
 from agent.executor import generate_and_execute
 from agent.project_execution_workflow import run_project_workflow
 from agent.repair_workflow import (
@@ -342,6 +343,8 @@ def run_project_analysis(
             "project_id": project_id,
             "analysis": analysis,
         }
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during project analysis (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -396,6 +399,8 @@ def chat_with_project(
             "message": assistant_msg,
             "chat": updated_chat,
         }
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during project chat (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -450,6 +455,8 @@ def generate_code(
             "validation_feedback": result.validation_feedback,
         }
 
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning(
             "LLM service error for user %s (status %s): %s",
@@ -593,6 +600,8 @@ def run_project_analysis(
             "project_id": project_id,
             "analysis": analysis,
         }
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during project analysis (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -647,6 +656,8 @@ def chat_with_project(
             "message": assistant_msg,
             "chat": updated_chat,
         }
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during project chat (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -693,6 +704,8 @@ def execute_uploaded_project(
             approved=approved,
             timeout=timeout,
         )
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during repair (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -729,6 +742,8 @@ def repair_project(
             timeout=request.timeout,
             user_id=current_user["id"],
         )
+    except CloudError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMServiceError as exc:
         logger.warning("LLM service error during repair (status %s): %s", exc.status_code, str(exc))
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

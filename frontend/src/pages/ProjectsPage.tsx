@@ -141,7 +141,7 @@ export const ProjectsPage: React.FC = () => {
                     navigate('/missions');
                   }}
                   className="lab-btn-ghost py-2 px-3 text-xs"
-                  title="Run project repair in Docker sandbox"
+                  title="Run project repair in sandbox"
                 >
                   <Wrench className="w-3.5 h-3.5 text-violet-300" />
                 </button>

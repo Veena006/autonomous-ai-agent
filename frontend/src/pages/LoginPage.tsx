@@ -60,7 +60,7 @@ export const LoginPage: React.FC = () => {
               Autonomous AI Coding Lab
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Generate, execute, and debug Python code inside an isolated Docker sandbox.
+              Generate, execute, and debug Python code inside an isolated sandbox.
             </p>
           </div>
         </div>

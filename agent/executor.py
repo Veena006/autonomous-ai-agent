@@ -105,8 +105,6 @@ def generate_and_execute(requirement: str, user_id: str | None = None) -> AgentR
 
     original_code = generated_code
 
-    print("\nGenerated Code:\n")
-    print(generated_code)
 
     result = None
     repair_attempts = 0
@@ -119,8 +117,6 @@ def generate_and_execute(requirement: str, user_id: str | None = None) -> AgentR
         result = _execute_generated_files(files, entry_file, generated_code)
 
         print("\nSuccess:", result.success)
-        print("Output:", result.stdout)
-        print("Error:", result.stderr)
         print("Exit Code:", result.exit_code)
 
         if result.success:
@@ -134,7 +130,6 @@ def generate_and_execute(requirement: str, user_id: str | None = None) -> AgentR
 
             validation_feedback = validation["feedback"]
             print("Correct:", validation["correct"])
-            print("Feedback:", validation["feedback"])
 
             if validation["correct"]:
                 print("\nSUCCESS: Code passed execution and validation!")
@@ -266,8 +261,6 @@ def generate_and_execute(requirement: str, user_id: str | None = None) -> AgentR
         )
         generated_code = repaired
 
-        print("\n========== REPAIRED CODE ==========")
-        print(generated_code)
 
     return AgentResult(
         success=result.success,

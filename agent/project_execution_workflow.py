@@ -1,5 +1,6 @@
 """Coordinate dependency-aware project execution."""
 
+from config.settings import get_settings
 from agent.project_analyzer import analyze_project
 
 from sandbox.project_runner import (
@@ -29,7 +30,8 @@ def run_project_workflow(
     ]
 
     # Step 2: Select the appropriate Docker image.
-    image = "agent-sandbox:latest"
+    cloud = get_settings().sandbox_provider == "e2b"
+    image = "e2b" if cloud else "agent-sandbox:latest"
 
     if missing_dependencies:
 
@@ -41,24 +43,28 @@ def run_project_workflow(
                 "missing_dependencies": missing_dependencies,
                 "message": (
                     "Project dependencies are missing. "
-                    "Approval is required to build a project image."
+                    "Approval is required to install dependencies."
                 ),
             }
 
-        # Step 3: Build project-specific Docker image.
-        build_result = build_project_image(
-            project_path,
-            approved=True,
-        )
+        if cloud:
+            # Install only inside this run's disposable sandbox.
+            image = "e2b:approved"
+        else:
+            # Step 3: Build project-specific Docker image.
+            build_result = build_project_image(
+                project_path,
+                approved=True,
+            )
 
-        if not build_result["success"]:
-            return {
-                "success": False,
-                "status": "build_failed",
-                "error": build_result.get("error"),
-            }
+            if not build_result["success"]:
+                return {
+                    "success": False,
+                    "status": "build_failed",
+                    "error": build_result.get("error"),
+                }
 
-        image = build_result["image"][0]
+            image = build_result["image"][0]
 
     # Step 4: Create an isolated project copy.
     project_copy = create_project_copy(project_path)

@@ -303,7 +303,7 @@ export const MissionControl: React.FC = () => {
                       onChange={(e) => setDependencyApproved(e.target.checked)}
                       className="rounded border-slate-700 bg-slate-900 text-emerald-500"
                     />
-                    <span>Approve missing Docker dependency image build</span>
+                    <span>Approve installation of missing dependencies</span>
                   </label>
 
                   <div className="flex items-center gap-2 text-xs font-mono text-slate-400">

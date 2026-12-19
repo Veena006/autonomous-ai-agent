@@ -46,7 +46,7 @@ export const SettingsPage: React.FC = () => {
           Settings & Sandbox Policy
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Configure backend connection, companion state, and review active Docker isolation limits.
+          Configure backend connection, companion state, and review sandbox settings.
         </p>
       </div>
 
@@ -127,16 +127,16 @@ export const SettingsPage: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <Shield className="w-5 h-5 text-emerald-400" />
           <h2 className="font-display text-lg font-semibold text-white">
-            Active Backend Sandbox Isolation Policy
+            Backend Sandbox Policy
           </h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs font-mono">
           {[
-            ['Network Isolation', 'network_disabled=True'],
-            ['Privilege Model', 'user=10001:10001 · cap_drop=ALL'],
-            ['Root Filesystem', 'read_only=True · no-new-privileges'],
-            ['Memory & CPU', '256m RAM · 0.5 CPU · 64 PIDs'],
-            ['Timeout Bounds', '10s snippet / 30s project'],
+            ['Network Isolation', 'No internet during execution'],
+            ['Privilege Model', 'Non-root execution'],
+            ['Project Files', 'Read-only project copy'],
+            ['Memory & CPU', 'Provider-specific limits'],
+            ['Default timeouts', '10s snippet / 30s project'],
             ['Approval Gate', 'Repairs & dependencies require approval'],
           ].map(([label, value]) => (
             <div key={label} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">

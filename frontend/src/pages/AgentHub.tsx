@@ -87,7 +87,7 @@ export const AgentHub: React.FC = () => {
               </h1>
               <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
                 Describe any Python engineering task in natural language. AgentLab synthesizes code,
-                executes it inside an isolated non-root Docker sandbox, evaluates output, and
+                executes it inside an isolated non-root sandbox, evaluates output, and
                 self-corrects automatically.
               </p>
             </div>
@@ -222,7 +222,7 @@ export const AgentHub: React.FC = () => {
           },
           {
             title: 'Mission Control',
-            desc: '10-stage autonomous loop & Docker project repair approval center.',
+            desc: '10-stage autonomous loop & project repair approval center.',
             to: '/missions',
             icon: Activity,
             accent: 'text-violet-400 border-violet-500/30',

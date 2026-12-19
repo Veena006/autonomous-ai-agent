@@ -56,7 +56,7 @@ const STATE_PALETTES: Record<AgentCompanionState, StatePalette> = {
     glow: 'rgba(34, 211, 238, 0.55)',
     ring: 'rgba(16, 185, 129, 0.7)',
     label: 'SANDBOX EXECUTION',
-    subtitle: 'Running isolated Docker container with strict limits.',
+    subtitle: 'Running code in an isolated sandbox.',
   },
   SUCCESS: {
     primary: '#10b981',

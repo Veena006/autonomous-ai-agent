@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     total_time_budget_seconds: int = Field(default=120, ge=10, le=900)
 
     # ---- Sandbox limits ----
+    sandbox_provider: Literal["docker", "e2b"] = "docker"
+    e2b_api_key: SecretStr = SecretStr("")
+    e2b_template: str = "base"
+    e2b_max_concurrent: int = Field(default=2, ge=1, le=20)
     sandbox_image: str = "agent-sandbox:latest"
     sandbox_timeout_seconds: int = Field(default=10, ge=1, le=60)
     sandbox_memory_limit: str = Field(default="256m", pattern=r"^\d+[kmg]$")

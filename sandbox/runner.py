@@ -47,6 +47,10 @@ def execute_python_code(
 
     settings = get_settings()
     effective_timeout = timeout if timeout is not None else settings.sandbox_timeout_seconds
+    if settings.sandbox_provider == "e2b":
+        from sandbox.cloud import run
+        return ExecutionResult(**run(["python3", "main.py"], effective_timeout, code=code))
+
     nano_cpus = int(settings.sandbox_cpu_limit * 1_000_000_000)
     max_output = min(settings.sandbox_max_output_bytes, MAX_OUTPUT_BYTES)
 

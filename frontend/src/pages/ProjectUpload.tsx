@@ -356,7 +356,7 @@ export const ProjectUpload: React.FC = () => {
             <code className="font-mono text-emerald-300">agent/project_reader.py</code>. When signed
             in, files upload securely to{' '}
             <code className="font-mono text-emerald-300">POST /projects/upload</code> into your
-            isolated user workspace and run inside the backend Docker sandbox via{' '}
+            isolated user workspace and run inside the backend sandbox via{' '}
             <code className="font-mono text-emerald-300">POST /project/repair</code>.
           </p>
         </div>
@@ -480,7 +480,7 @@ export const ProjectUpload: React.FC = () => {
 
             <div className="pt-2 border-t border-slate-800 space-y-3">
               <p className="text-[11px] font-mono text-slate-400 uppercase">
-                Optional: Backend Docker Repair Link
+                Optional: Backend Repair Link
               </p>
               <div>
                 <label className="block text-xs font-mono text-slate-400 mb-1">

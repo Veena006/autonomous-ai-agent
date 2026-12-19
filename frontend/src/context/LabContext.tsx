@@ -196,7 +196,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: 'init-1',
       timestamp: new Date().toLocaleTimeString(),
       type: 'system',
-      text: 'AgentLab Sandbox Terminal ready. Code execution is isolated on the FastAPI Docker backend.',
+      text: 'AgentLab Sandbox Terminal ready. Code execution is isolated on the FastAPI backend.',
     },
   ]);
 
@@ -763,7 +763,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         startedAt,
         logs: [
           makeLog('Task received', 'info', `User instruction: "${trimmed}"`),
-          makeLog('Task analysis', 'info', 'Sending instruction to FastAPI /generate for dynamic planning, generation, and Docker sandbox execution...'),
+          makeLog('Task analysis', 'info', 'Sending instruction to FastAPI /generate for dynamic planning, generation, and sandbox execution...'),
         ],
       };
 
@@ -827,7 +827,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             'Final completion',
             result.success ? 'success' : 'error',
             result.success
-              ? 'Code passed Docker sandbox execution and output validation.'
+              ? 'Code passed sandbox execution and output validation.'
               : result.timed_out
                 ? 'Execution exceeded configured sandbox timeout.'
                 : result.validation_feedback || 'Execution finished with errors.',
@@ -866,7 +866,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? `${result.understanding}${result.validation_feedback ? ` — ${result.validation_feedback}` : ''}`
             : result.validation_feedback ||
               (result.success
-                ? 'Generated code passed Docker sandbox execution and validation.'
+                ? 'Generated code passed sandbox execution and validation.'
                 : `Sandbox execution failed (exit code ${result.exit_code ?? 'N/A'}).`),
         );
 
@@ -953,7 +953,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setMissions((prev) => [initialMission, ...prev]);
       setActiveMissionId(missionId);
       setAgentState('EXECUTING');
-      setAgentReasoning(`Running project "${targetLabel}" in isolated Docker sandbox...`);
+      setAgentReasoning(`Running project "${targetLabel}" in isolated sandbox...`);
       appendTerminalLog('system', `Running project repair workflow on ${targetLabel}`);
 
       try {

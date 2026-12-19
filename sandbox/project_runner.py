@@ -152,6 +152,12 @@ def execute_project(
     The project directory is mounted read-only.
     """
 
+    if get_settings().sandbox_provider == "e2b":
+        from sandbox.cloud import run
+        return ProjectExecutionResult(**run(
+            command, timeout, project=project_copy, install=image == "e2b:approved"
+        ))
+
     client = create_project_docker_client()
     container = None
 
@@ -254,9 +260,6 @@ def check_docker_dependencies(
     inside the Docker sandbox image.
     """
 
-    client = create_project_docker_client()
-    container = None
-
     script = """
 import sys
 import json
@@ -286,6 +289,18 @@ for package in packages:
 
 print(json.dumps(results))
 """
+
+    if get_settings().sandbox_provider == "e2b":
+        if not required_packages:
+            return {"installed": [], "missing": []}
+        from sandbox.cloud import run
+        result = run(["python3", "-B", "-c", script, json.dumps(required_packages)], 15)
+        if not result["success"]:
+            raise RuntimeError("Sandbox dependency check failed.")
+        return json.loads(result["stdout"])
+
+    client = create_project_docker_client()
+    container = None
 
     try:
         container = client.containers.create(
