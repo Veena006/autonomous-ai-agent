@@ -82,6 +82,7 @@ cors_origins = [
     for origin in settings.cors_origins.split(",")
     if origin.strip()
 ]
+print("ACTIVE CORS ORIGINS:", cors_origins)
 cors_origin_regex = settings.cors_origin_regex.strip() or None
 if (
     cors_origin_regex is None
