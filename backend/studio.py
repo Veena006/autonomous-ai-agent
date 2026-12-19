@@ -42,6 +42,20 @@ class Snapshot(BaseModel):
     goal: str = Field(default="", max_length=8000)
     focus: str = Field(default="", max_length=400)
 
+    @model_validator(mode="before")
+    @classmethod
+    def exclude_env_examples(cls, data):
+        # Upload accepts template files. Keep them out of model and sandbox inputs.
+        if not isinstance(data, dict) or not isinstance(data.get("files"), list):
+            return data
+        def template(name):
+            return isinstance(name, str) and name.rsplit("/", 1)[-1].lower() == ".env.example"
+
+        files = [f for f in data["files"]
+                 if not (isinstance(f, dict) and template(f.get("path")))]
+        focus = data.get("focus", "")
+        return {**data, "files": files, "focus": "" if template(focus) else focus}
+
     @model_validator(mode="after")
     def check_files(self):
         paths = {f.path for f in self.files}
@@ -60,8 +74,9 @@ class Snapshot(BaseModel):
         for f in sorted(self.files, key=lambda f: (f.path != self.focus, f.path.endswith(".json"))):
             if budget <= 0:
                 break
-            text = f.content[:min(budget, 30000)]
-            excerpts[f.path] = {"source": text, "partial": len(text) < len(f.content)}
+            normalized = f.content.replace("\r\n", "\n")
+            text = normalized[:min(budget, 30000)]
+            excerpts[f.path] = {"source": text, "partial": len(text) < len(normalized)}
             budget -= len(text)
         return json.dumps(dict(goal=self.goal, focus=self.focus,
                                paths=[f.path for f in self.files], files=excerpts))

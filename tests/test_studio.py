@@ -109,3 +109,19 @@ def test_real_sandbox(client, model):
     cases = client.post("/studio/test", json=BODY).json()["cases"]
     assert [c["status"] for c in cases] == ["passed", "failed"]
     assert "AssertionError" in cases[1]["detail"]
+
+
+def test_uploaded_template_omitted_and_windows_newlines_normalized():
+    payload = studio.Snapshot.model_validate({
+        "focus": ".env.example",
+        "files": [
+            {"path": ".env.example", "content": "EXAMPLE=placeholder"},
+            {"path": "app.py", "content": "x=1\r\n" * 6100},
+        ],
+    })
+    assert payload.focus == ""
+    assert len(payload.files) == 1
+    assert "placeholder" not in payload.context()
+    assert not json.loads(payload.context())["files"]["app.py"]["partial"]
+    with pytest.raises(studio.ValidationError):
+        studio.Source(path=".env.example", content="changed")
