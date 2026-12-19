@@ -31,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   baseUrl: string,
   path: string,
   init?: RequestInit,

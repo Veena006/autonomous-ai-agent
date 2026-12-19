@@ -1,3 +1,4 @@
+import { ProjectStudio } from '../components/ProjectStudio';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -405,6 +406,7 @@ export const AgentWorkspace: React.FC = () => {
 
   return (
     <div className="space-y-3">
+      {activeProject && <ProjectStudio key={activeProject.id} project={activeProject} />}
       {/* Mobile Pane Switcher */}
       <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1">
         {(['explorer', 'editor', 'agent', 'terminal'] as const).map((pane) => (

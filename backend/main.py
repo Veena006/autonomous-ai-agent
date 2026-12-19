@@ -21,6 +21,7 @@ from agent.repair_workflow import (
     approve_repair_proposal,
     run_repair_workflow,
 )
+from backend.studio import router as studio_router
 from backend.auth import (
     get_bearer_token,
     get_current_user,
@@ -77,6 +78,8 @@ app = FastAPI(
     version="1.2.0",
     lifespan=lifespan,
 )
+
+app.include_router(studio_router)
 
 cors_origins = [
     origin.strip()

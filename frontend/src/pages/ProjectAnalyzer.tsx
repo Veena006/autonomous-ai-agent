@@ -1,3 +1,4 @@
+import { ProjectStudio } from '../components/ProjectStudio';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -271,6 +272,7 @@ export const ProjectAnalyzer: React.FC = () => {
         </div>
       </div>
 
+      {currentProject && <ProjectStudio key={currentProject.id} project={currentProject} />}
       {uploadedProjects.length === 0 ? (
         <div className="lab-card p-10 text-center space-y-4">
           <FolderGit2 className="w-10 h-10 text-violet-400 mx-auto opacity-80" />
