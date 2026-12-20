@@ -101,7 +101,9 @@ export async function requestJson<T>(
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError(408, 'Request timed out waiting for the backend API.');
+      throw new ApiError(408, path === '/auth/register'
+        ? 'Signup timed out. Your account may have been created. Try signing in first.'
+        : 'The server took too long to respond. Please try again shortly.');
     }
     throw new ApiError(
       0,
@@ -118,7 +120,7 @@ export const agentApi = {
   },
 
   getHealth(baseUrl: string) {
-    return requestJson<BackendHealthResponse>(baseUrl, '/health', { method: 'GET' }, 8000);
+    return requestJson<BackendHealthResponse>(baseUrl, '/health', { method: 'GET', cache: 'no-store' }, 30_000);
   },
 
   register(baseUrl: string, payload: { name: string; email: string; password: string }) {
@@ -129,7 +131,7 @@ export const agentApi = {
         method: 'POST',
         body: JSON.stringify(payload),
       },
-      15_000,
+      120_000,
     );
   },
 
@@ -141,7 +143,7 @@ export const agentApi = {
         method: 'POST',
         body: JSON.stringify(payload),
       },
-      15_000,
+      120_000,
     );
   },
 
@@ -160,7 +162,7 @@ export const agentApi = {
       baseUrl,
       '/auth/me',
       { method: 'GET' },
-      8000,
+      120_000,
       token,
     );
   },

@@ -284,28 +284,32 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     writeStorage(STORAGE_KEYS.apiBaseUrl, cleaned);
   }, []);
 
+  const healthVersion = useRef(0);
   const checkBackendConnection = useCallback(async () => {
+    const version = ++healthVersion.current;
     setBackendStatus('checking');
-    try {
-      const [health, root] = await Promise.all([
-        agentApi.getHealth(apiBaseUrl),
-        agentApi.getRoot(apiBaseUrl).catch(() => null),
-      ]);
-      if (health.status === 'healthy') {
+    setBackendMessage('Connecting to the server…');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const health = await agentApi.getHealth(apiBaseUrl);
+        if (version !== healthVersion.current) return false;
+        if (health.status !== 'healthy') throw new Error('Unexpected health check response.');
         setBackendStatus('online');
-        setBackendMessage(root?.message || 'Autonomous AI Coding Agent API is online.');
+        setBackendMessage('Autonomous AI Coding Agent API is online.');
         return true;
+      } catch (err) {
+        if (version !== healthVersion.current) return false;
+        if (attempt === 2) {
+          setBackendStatus('offline');
+          setBackendMessage(err instanceof Error ? err.message : 'Server unreachable.');
+          return false;
+        }
+        setBackendMessage('The server may be starting. Retrying…');
+        await new Promise(resolve => window.setTimeout(resolve, 5000));
+        if (version !== healthVersion.current) return false;
       }
-      setBackendStatus('offline');
-      setBackendMessage('Unexpected health check payload.');
-      return false;
-    } catch (err) {
-      setBackendStatus('offline');
-      setBackendMessage(
-        err instanceof Error ? err.message : 'Unable to reach FastAPI backend.',
-      );
-      return false;
     }
+    return false;
   }, [apiBaseUrl]);
 
   const clearAuthSession = useCallback(() => {
@@ -394,8 +398,20 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   useEffect(() => {
-    void checkBackendConnection();
+    const reconnect = () => { void checkBackendConnection(); };
+    reconnect();
+    window.addEventListener('online', reconnect);
+    return () => {
+      healthVersion.current++;
+      window.removeEventListener('online', reconnect);
+    };
   }, [checkBackendConnection]);
+
+  useEffect(() => {
+    if (backendStatus !== 'offline') return;
+    const timer = window.setTimeout(() => void checkBackendConnection(), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [backendStatus, checkBackendConnection]);
 
   useEffect(() => {
     if (!authToken) {

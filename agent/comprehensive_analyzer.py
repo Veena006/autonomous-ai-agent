@@ -373,7 +373,10 @@ def _build_llm_context(scan: dict, project_name: str, entry_command: str) -> tup
     included = 0
 
     for item in scan["files"][:MAX_CONTEXT_FILES]:
-        snippet = item["content"][:MAX_FILE_CHARS]
+        snippet = item["content"]
+        if len(snippet) > MAX_FILE_CHARS:
+            end = snippet.rfind("\n", 0, MAX_FILE_CHARS + 1)
+            snippet = snippet[:max(end, 0)] + "\n[Excerpt ends here. Remaining lines omitted.]"
         block = (
             f"\n--- FILE: {item['path']} | LANG: {item['language']} | TYPE: {item['file_type']} "
             f"| SYMBOLS: {item['symbols']} | IMPORTS: {item['imports']} ---\n{snippet}\n"
@@ -545,6 +548,7 @@ Return ONLY valid JSON (no Markdown fences, no extra commentary) matching this e
 
 RULES:
 1. Cover every important file included in the context inside "file_explanations" using exact paths.
+Never infer incomplete code from an excerpt boundary.
 2. Separate "confirmed_errors" (only real syntax errors or provably broken references) from "potential_issues".
 3. Never invent files, symbols, or dependencies not present in the context.
 4. Never state that the code was executed or passed runtime tests.
@@ -638,8 +642,16 @@ RULES:
                 )
 
     quality = parsed.get("quality_analysis") if isinstance(parsed.get("quality_analysis"), dict) else {}
-    ai_confirmed = [str(x) for x in quality.get("confirmed_errors", []) if str(x).strip()]
-    merged_confirmed = list(dict.fromkeys([*scan["confirmed_errors"], *ai_confirmed]))
+    # Only full-file checks can confirm errors. Keep model findings for review.
+    merged_confirmed = list(dict.fromkeys(scan["confirmed_errors"]))
+    potential = []
+    for key in ("potential_issues", "confirmed_errors"):
+        findings = quality.get(key)
+        if isinstance(findings, list):
+            for finding in findings:
+                message = str(finding).strip()
+                if message and message not in merged_confirmed and message not in potential:
+                    potential.append(message)
 
     overview = parsed.get("overview") if isinstance(parsed.get("overview"), dict) else {}
     tech_stack = parsed.get("tech_stack") if isinstance(parsed.get("tech_stack"), dict) else {}
@@ -683,7 +695,7 @@ RULES:
         "dependencies": merged_deps,
         "quality_analysis": {
             "confirmed_errors": merged_confirmed,
-            "potential_issues": [str(x) for x in quality.get("potential_issues", [])] if isinstance(quality.get("potential_issues"), list) else [],
+            "potential_issues": potential,
             "security_concerns": [str(x) for x in quality.get("security_concerns", [])] if isinstance(quality.get("security_concerns"), list) else [],
             "performance_improvements": [str(x) for x in quality.get("performance_improvements", [])] if isinstance(quality.get("performance_improvements"), list) else [],
         },

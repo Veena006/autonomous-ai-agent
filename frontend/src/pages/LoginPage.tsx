@@ -12,6 +12,15 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [slow, setSlow] = useState(false);
+  React.useEffect(() => {
+    if (!loading) {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -128,6 +137,11 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
 
+            {loading && slow && (
+              <p role="status" className="text-sm text-slate-300">
+                The server may be starting. Please keep this page open for up to two minutes.
+              </p>
+            )}
             <button type="submit" disabled={loading} className="lab-btn-primary w-full py-2.5">
               <span>{loading ? 'Authenticating...' : 'Enter Laboratory'}</span>
               <ArrowRight className="w-4 h-4" />
