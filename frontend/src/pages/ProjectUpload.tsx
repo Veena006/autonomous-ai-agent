@@ -16,7 +16,39 @@ import { LocalProjectFile } from '../types/agent';
 import { detectLanguageFromFilename, formatBytes } from '../utils/format';
 import { CodeViewer } from '../components/editor/CodeViewer';
 
-const MAX_FILE_BYTES = 100_000;
+const MAX_FILE_BYTES = 1_000_000;
+const MAX_PROJECT_BYTES = 50_000_000;
+const MAX_ZIP_BYTES = 25_000_000;
+const MAX_PROJECT_FILES = 500;
+
+// Stop inflating oversized entries before allocating a complete preview string.
+function readEntry(entry: JSZip.JSZipObject): Promise<Uint8Array | null> {
+  return new Promise((resolve, reject) => {
+    const stream = (entry as JSZip.JSZipObject & {
+      internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+    }).internalStream('uint8array');
+    const chunks: Uint8Array[] = [];
+    let count = 0;
+    stream.on('data', (chunk) => {
+      count += chunk.length;
+      if (count > MAX_FILE_BYTES) {
+        stream.pause();
+        resolve(null);
+        return;
+      }
+      chunks.push(chunk);
+    }).on('error', reject).on('end', () => {
+      if (count > MAX_FILE_BYTES) return;
+      const bytes = new Uint8Array(count);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      resolve(bytes);
+    }).resume();
+  });
+}
 const ALLOWED_EXTENSIONS = [
   '.py',
   '.js',
@@ -57,7 +89,7 @@ const ALLOWED_EXTENSIONS = [
 const ALLOWED_BASENAMES = new Set(['dockerfile', 'makefile']);
 const IGNORED_PATH_PARTS = new Set([
   '..',
-  '.git',
+  '.git', '.agent_backups', '.ruff_cache', '.tox', '.cache', '.turbo', '.parcel-cache', '__macosx',
   '__pycache__',
   'node_modules',
   '.venv',
@@ -87,7 +119,7 @@ function isSafeRelativePath(relPath: string): boolean {
   }
   const parts = relPath.split(/[\\/]/).filter(Boolean);
   if (parts.length === 0) return false;
-  if (parts.some((p) => IGNORED_PATH_PARTS.has(p))) return false;
+  if (parts.some((p) => IGNORED_PATH_PARTS.has(p.toLowerCase()))) return false;
   const base = parts[parts.length - 1].toLowerCase();
   if (SECRET_FILENAMES.has(base) || (base.startsWith('.env.') && base !== '.env.example')) {
     return false;
@@ -126,6 +158,17 @@ export const ProjectUpload: React.FC = () => {
     const warnings: string[] = [];
     const accepted: LocalProjectFile[] = [];
     const acceptedRawFiles: File[] = [];
+    let total = stagedFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
+    let ignored = 0;
+    const ignoredFolder = (path: string) =>
+      path.split(String.fromCharCode(92)).join('/').split('/').slice(0, -1)
+        .some(part => IGNORED_PATH_PARTS.has(part.toLowerCase()));
+    const reserve = (bytes: number) => {
+      total += bytes;
+      if (total > MAX_PROJECT_BYTES) throw new Error('Project exceeds 50 MB.');
+      if (accepted.length + stagedFiles.length >= MAX_PROJECT_FILES)
+        throw new Error('Project exceeds 500 files.');
+    };
 
     try {
       for (const file of Array.from(files)) {
@@ -136,14 +179,19 @@ export const ProjectUpload: React.FC = () => {
           );
         const lower = file.name.toLowerCase();
 
+        if (ignoredFolder(relPath)) { ignored++; continue; }
         if (lower.endsWith('.zip')) {
+          if (file.size > MAX_ZIP_BYTES) throw new Error('ZIP archive exceeds 25 MB.');
           if (!projectName) {
             setProjectName(file.name.replace(/\.zip$/i, ''));
           }
           const zip = await JSZip.loadAsync(file);
+          if (Object.keys(zip.files).length > 25_000)
+            throw new Error('Too many ZIP entries. Remove dependency and build folders.');
           let zipAcceptedAny = false;
           for (const [entryPath, zipEntry] of Object.entries(zip.files)) {
             if (zipEntry.dir) continue;
+            if (ignoredFolder(entryPath)) { ignored++; continue; }
             if (!isSafeRelativePath(entryPath)) {
               warnings.push(`Rejected unsafe or ignored path in archive: ${entryPath}`);
               continue;
@@ -152,12 +200,14 @@ export const ProjectUpload: React.FC = () => {
               warnings.push(`Skipped unsupported file type: ${entryPath}`);
               continue;
             }
-            const content = await zipEntry.async('string');
-            const sizeBytes = new Blob([content]).size;
-            if (sizeBytes > MAX_FILE_BYTES) {
-              warnings.push(`Rejected ${entryPath} (exceeds 100 KB limit).`);
+            const bytes = await readEntry(zipEntry);
+            if (!bytes) {
+              warnings.push(`Rejected ${entryPath} (exceeds 1 MB limit).`);
               continue;
             }
+            const sizeBytes = bytes.byteLength;
+            reserve(sizeBytes);
+            const content = new TextDecoder().decode(bytes);
             const name = entryPath.split('/').pop() || entryPath;
             zipAcceptedAny = true;
             accepted.push({
@@ -181,9 +231,10 @@ export const ProjectUpload: React.FC = () => {
             continue;
           }
           if (file.size > MAX_FILE_BYTES) {
-            warnings.push(`Rejected ${relPath} (exceeds 100 KB limit).`);
+            warnings.push(`Rejected ${relPath} (exceeds 1 MB limit).`);
             continue;
           }
+          reserve(file.size);
           const content = await file.text();
           acceptedRawFiles.push(file);
           const name = relPath.split('/').pop() || relPath;
@@ -215,6 +266,7 @@ export const ProjectUpload: React.FC = () => {
           description: `Loaded ${accepted.length} safe project file(s).`,
         });
       }
+      if (ignored) warnings.unshift(`Excluded ${ignored} files in ignored folders.`);
       setValidationWarnings(warnings);
     } catch (err) {
       pushToast({
@@ -352,7 +404,7 @@ export const ProjectUpload: React.FC = () => {
           </p>
           <p>
             Uploaded code is <strong>never executed in the browser</strong>. Files are validated
-            against the 100 KB / extension / path-traversal rules matching{' '}
+            against the 1 MB / extension / path-traversal rules matching{' '}
             <code className="font-mono text-emerald-300">agent/project_reader.py</code>. When signed
             in, files upload securely to{' '}
             <code className="font-mono text-emerald-300">POST /projects/upload</code> into your
@@ -413,7 +465,7 @@ export const ProjectUpload: React.FC = () => {
               {processing ? 'Validating & analyzing files...' : 'Drop project files or a .ZIP archive here'}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Supports multi-language source folders, .ZIP archives, and config manifests (100 KB max/file)
+              Supports multi-language source folders, .ZIP archives, and config manifests (25 MB per ZIP, 50 MB total, 500 files, 1 MB per file)
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button

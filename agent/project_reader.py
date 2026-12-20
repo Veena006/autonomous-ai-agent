@@ -2,9 +2,10 @@
 
 import ast
 from pathlib import Path
+from config.project_limits import MAX_FILE_BYTES
 
 
-MAX_FILE_SIZE = 100_000  # 100 KB
+MAX_FILE_SIZE = MAX_FILE_BYTES
 
 
 def read_python_file(file_path: str) -> dict:
@@ -27,7 +28,7 @@ def read_python_file(file_path: str) -> dict:
         raise ValueError("Symbolic links are not supported.")
 
     if path.stat().st_size > MAX_FILE_SIZE:
-        raise ValueError("File exceeds the 100 KB size limit.")
+        raise ValueError("File exceeds the 1 MB size limit.")
 
     try:
         source_code = path.read_text(encoding="utf-8")

@@ -11,6 +11,7 @@ from e2b import Sandbox, CommandExitException, TimeoutException
 from packaging.requirements import Requirement, InvalidRequirement
 
 from config.settings import get_settings
+from config.project_limits import MAX_PROJECT_BYTES, MAX_PROJECT_FILES
 
 
 class CloudError(RuntimeError):
@@ -37,18 +38,20 @@ def _archive(project, code):
             if not path.is_file():
                 raise ValueError("Only regular files are supported.")
             total += path.stat().st_size
-            if total > 5_000_000 or len(files) >= 150:
+            if total > MAX_PROJECT_BYTES or len(files) >= MAX_PROJECT_FILES:
                 raise ValueError("Project exceeds sandbox upload limits.")
-            files[path.relative_to(project).as_posix()] = path.read_bytes()
+            files[path.relative_to(project).as_posix()] = path
 
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w") as archive:
-        for name, content in files.items():
+        for name, source in files.items():
+            content = source.read_bytes() if isinstance(source, Path) else source
             item = tarfile.TarInfo(name)
             item.size = len(content)
             item.mode = 0o444
             archive.addfile(item, io.BytesIO(content))
-    return data.getvalue(), files.get("requirements.txt")
+    requirements = files.get("requirements.txt")
+    return data.getvalue(), requirements.read_bytes() if requirements else None
 
 
 def _install(vm, requirements):

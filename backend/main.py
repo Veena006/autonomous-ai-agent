@@ -1,5 +1,6 @@
 """FastAPI backend for the Autonomous AI Coding Agent."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 import re
@@ -33,6 +34,7 @@ from backend.project_storage import (
     remove_user_project,
     resolve_user_project_directory,
     store_uploaded_project,
+    project_response,
 )
 from config.settings import get_settings
 from database.db import get_database_connection, initialize_database
@@ -94,6 +96,23 @@ if (
 ):
     cors_origin_regex = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
+class LargeProjectGate:
+    """Avoid parsing concurrent large multipart/JSON requests on a small worker."""
+    def __init__(self, app):
+        self.app = app
+        self.slot = asyncio.Lock()
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] == "http" and scope["method"] == "POST"
+                and scope["path"].rstrip("/") in {"/projects/upload", "/studio/test", "/studio/draft"}):
+            length = dict(scope["headers"]).get(b"content-length", b"")
+            if not length.isdigit() or int(length) >= 5_000_000 or scope["path"].startswith("/projects/"):
+                async with self.slot:
+                    return await self.app(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+app.add_middleware(LargeProjectGate)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -489,11 +508,7 @@ def generate_code(
 @app.get("/projects")
 def list_projects(current_user: dict = Depends(get_current_user)):
     try:
-        projects = get_user_projects_with_files(current_user["id"])
-        return {
-            "total": len(projects),
-            "projects": projects,
-        }
+        return project_response(get_user_projects_with_files(current_user["id"], stream=True))
     except Exception as exc:
         logger.exception("Failed to list user projects.")
         raise HTTPException(
@@ -517,6 +532,7 @@ async def upload_project(
             description=description,
             entry_command=entry_command,
             uploads=files,
+            stream=True,
         )
         return project
     except ValueError as exc:
@@ -694,8 +710,7 @@ def execute_uploaded_project(
             user_id=current_user["id"],
             project_id=project_id,
         )
-        projects = get_user_projects_with_files(current_user["id"])
-        proj_meta = next((p for p in projects if p["id"] == project_id), None)
+        proj_meta = get_user_project(project_id, current_user["id"])
         default_cmd = (proj_meta["entry_command"] if proj_meta else "python main.py").split()
         cmd = request.command if (request and request.command) else default_cmd
         approved = request.dependency_approved if request else False

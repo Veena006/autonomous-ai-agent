@@ -64,7 +64,7 @@ class Snapshot(BaseModel):
         if any(str(p) in paths for name in paths for p in Path(name).parents):
             raise ValueError("A file cannot also be a folder.")
         if sum(len(f.content.encode()) for f in self.files) > MAX_PROJECT_BYTES:
-            raise ValueError("Project exceeds 5 MB.")
+            raise ValueError("Project exceeds 50 MB.")
         return self
 
     def context(self):

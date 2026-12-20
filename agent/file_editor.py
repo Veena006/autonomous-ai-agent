@@ -1,4 +1,5 @@
 from pathlib import Path
+from config.project_limits import MAX_FILE_BYTES
 import shutil
 from datetime import datetime
 
@@ -48,8 +49,8 @@ def read_file(file_path: Path) -> str:
     if file_path.is_symlink():
         raise ValueError("Symbolic links are not supported.")
 
-    if file_path.stat().st_size > 100_000:
-        raise ValueError("File exceeds the 100 KB size limit.")
+    if file_path.stat().st_size > MAX_FILE_BYTES:
+        raise ValueError("File exceeds the 1 MB size limit.")
 
     try:
         return file_path.read_text(encoding="utf-8")

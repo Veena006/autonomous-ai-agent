@@ -210,7 +210,7 @@ export const agentApi = {
   },
 
   listProjects(baseUrl: string, token: string) {
-    return requestJson<ProjectListResponse>(baseUrl, '/projects', { method: 'GET' }, 15_000, token);
+    return requestJson<ProjectListResponse>(baseUrl, '/projects', { method: 'GET' }, 120_000, token);
   },
 
   uploadProject(baseUrl: string, formData: FormData, token: string) {
@@ -221,7 +221,7 @@ export const agentApi = {
         method: 'POST',
         body: formData,
       },
-      120_000,
+      240_000,
       token,
     );
   },

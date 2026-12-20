@@ -325,7 +325,7 @@ def scan_project_directory(project_dir: Path) -> dict:
                 "size_bytes": path.stat().st_size,
                 "symbols": symbols,
                 "imports": imports,
-                "content": redact_secrets(content),
+                "content": redact_secrets(content)[:MAX_CHAT_FILE_CHARS + 1],
             }
         )
 
